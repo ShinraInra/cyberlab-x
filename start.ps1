@@ -1,0 +1,43 @@
+# CYBERLAB X launcher for Windows (PowerShell + Docker Desktop)
+#   powershell -ExecutionPolicy Bypass -File .\start.ps1 [-Zap] [-Stop]
+param([switch]$Zap, [switch]$Stop)
+$ErrorActionPreference = "Stop"
+Set-Location $PSScriptRoot
+
+function Fail($m) { Write-Host "[error] $m" -ForegroundColor Red; exit 1 }
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Fail "Docker is not installed (install Docker Desktop)" }
+docker info *> $null; if ($LASTEXITCODE -ne 0) { Fail "Docker Desktop is not running" }
+docker compose version *> $null; if ($LASTEXITCODE -ne 0) { Fail "Docker Compose v2 is missing" }
+
+if ($Stop) { docker compose --profile zap stop; exit 0 }
+
+function RandStr { -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 40 | ForEach-Object { [char]$_ }) }
+if (-not (Test-Path .env)) {
+  $c = Get-Content .env.example
+  $c = $c -replace '^JWT_SECRET=.*', "JWT_SECRET=$(RandStr)"
+  $c = $c -replace '^LAB_CONTROL_TOKEN=.*', "LAB_CONTROL_TOKEN=$(RandStr)"
+  $c = $c -replace '^POSTGRES_PASSWORD=.*', "POSTGRES_PASSWORD=$(RandStr)"
+  $c = $c -replace '^ZAP_API_KEY=.*', "ZAP_API_KEY=$(RandStr)"
+  $c | Set-Content .env -Encoding ascii
+  Write-Host "[ok] generated .env with random secrets" -ForegroundColor Green
+}
+$profiles = @()
+if ($Zap) { $profiles = @("--profile", "zap"); (Get-Content .env) -replace '^ZAP_URL=.*', 'ZAP_URL=http://10.66.0.60:8090' | Set-Content .env -Encoding ascii }
+
+docker compose @profiles up -d --build
+if ($LASTEXITCODE -ne 0) { Fail "docker compose failed" }
+
+$port = ((Get-Content .env | Where-Object { $_ -match '^CYBERLAB_PORT=' }) -split '=')[1]; if (-not $port) { $port = 8080 }
+Write-Host "waiting for components (up to 180 s)..."
+$ok = $false
+for ($i = 0; $i -lt 90; $i++) {
+  try { $h = Invoke-RestMethod "http://127.0.0.1:$port/api/health" -TimeoutSec 2; if ($h.lab_nodes_online -ge 6) { $ok = $true; break } } catch {}
+  Start-Sleep 2
+}
+if (-not $ok) { docker compose ps; Fail "components did not become healthy - see 'docker compose logs'" }
+Write-Host "`n  CYBERLAB X is running" -ForegroundColor Green
+Write-Host "  This computer : http://localhost:$port"
+Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notmatch '^(127|169\.254|172\.(1[6-9]|2\d|3[01]))\.' } |
+  ForEach-Object { Write-Host "  Second computer (LAN): http://$($_.IPAddress):$port" -ForegroundColor Cyan }
+Write-Host "  Accounts: red / RedTeam!2026   blue / BlueTeam!2026   admin / Admin!2026"
+Write-Host "  Allow inbound TCP $port in Windows Firewall (Private network) for the second computer."

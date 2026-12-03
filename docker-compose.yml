@@ -1,0 +1,182 @@
+# CYBERLAB X - local multiplayer cyber range
+#
+#   ./start.sh            (recommended: generates .env secrets, builds, waits for health)
+#   docker compose up -d --build
+#
+# Only ONE port is published: the web UI (nginx, CYBERLAB_PORT, default 8080).
+# PostgreSQL, the API and every lab container are NOT reachable from the LAN.
+# The lab network is `internal: true` -> no internet egress, no inbound access.
+
+name: cyberlabx
+
+x-lab-node: &lab-node
+  image: cyberlabx-backend:latest   # built by the backend service
+  pull_policy: never
+  restart: unless-stopped
+  environment:
+    LAB_CONTROL_TOKEN: ${LAB_CONTROL_TOKEN:?run ./start.sh to generate .env}
+    LOG_LEVEL: WARNING
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  sysctls:
+    net.ipv4.ip_unprivileged_port_start: "0"   # bind 21/22/23/80 as an unprivileged user
+  pids_limit: 64
+  mem_limit: 160m
+  cpus: 0.25
+  depends_on:
+    backend:
+      condition: service_started
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:9000/__lab/health',timeout=2)"]
+    interval: 20s
+    timeout: 5s
+    retries: 3
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cyberlab
+      POSTGRES_USER: cyberlab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./start.sh to generate .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [datanet]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 200
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cyberlab -d cyberlab"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    image: cyberlabx-backend:latest
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+asyncpg://cyberlab:${POSTGRES_PASSWORD}@postgres:5432/cyberlab
+      JWT_SECRET: ${JWT_SECRET:?run ./start.sh to generate .env}
+      LAB_CONTROL_TOKEN: ${LAB_CONTROL_TOKEN}
+      LAB_MODE: docker
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+      RED_PASSWORD: ${RED_PASSWORD:-RedTeam!2026}
+      BLUE_PASSWORD: ${BLUE_PASSWORD:-BlueTeam!2026}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin!2026}
+      ZAP_URL: ${ZAP_URL:-}
+      ZAP_API_KEY: ${ZAP_API_KEY:-}
+      WAZUH_SYSLOG: ${WAZUH_SYSLOG:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      apinet: {}
+      datanet: {}
+      labnet:
+        ipv4_address: 10.66.0.2      # fw-01: the lab gateway
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 768m
+    cpus: 1.5
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  frontend:
+    build: ./frontend
+    image: cyberlabx-frontend:latest
+    restart: unless-stopped
+    ports:
+      - "${CYBERLAB_BIND:-0.0.0.0}:${CYBERLAB_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [edge, apinet]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.5
+
+  # ------------------------------------------------------------------ isolated training lab
+  web-01:
+    <<: *lab-node
+    command: ["python", "-m", "labsvc.run", "node", "web-01"]
+    networks: { labnet: { ipv4_address: 10.66.0.10 } }
+
+  db-01:
+    <<: *lab-node
+    command: ["python", "-m", "labsvc.run", "node", "db-01"]
+    networks: { labnet: { ipv4_address: 10.66.0.20 } }
+
+  test-01:
+    <<: *lab-node
+    command: ["python", "-m", "labsvc.run", "node", "test-01"]
+    networks: { labnet: { ipv4_address: 10.66.0.30 } }
+
+  hp-01:
+    <<: *lab-node
+    command: ["python", "-m", "labsvc.run", "node", "hp-01"]
+    networks: { labnet: { ipv4_address: 10.66.0.40 } }
+
+  mon-01:
+    <<: *lab-node
+    command: ["python", "-m", "labsvc.run", "collector"]
+    environment:
+      LAB_CONTROL_TOKEN: ${LAB_CONTROL_TOKEN}
+      BACKEND_INTERNAL_URL: http://10.66.0.2:8000
+      WAZUH_SYSLOG: ${WAZUH_SYSLOG:-}
+      LOG_LEVEL: WARNING
+    networks: { labnet: { ipv4_address: 10.66.0.50 } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:9100/health',timeout=2)"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  # ------------------------------------------------------------------ optional components
+  zap:
+    profiles: [zap]
+    image: ghcr.io/zaproxy/zaproxy:stable
+    command: >
+      zap.sh -daemon -host 0.0.0.0 -port 8090
+      -config api.key=${ZAP_API_KEY:-change-me}
+      -config api.addrs.addr.name=10.66.0.2 -config api.addrs.addr.regex=false
+    networks: { labnet: { ipv4_address: 10.66.0.60 } }
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1536m
+    cpus: 1.0
+    pids_limit: 512
+
+  wazuh:
+    profiles: [wazuh]
+    image: wazuh/wazuh-manager:4.9.2   # EXPERIMENTAL - see docs/WAZUH.md for the syslog <remote> block
+    networks: { labnet: { ipv4_address: 10.66.0.70 } }
+    mem_limit: 2g
+    cpus: 1.0
+
+networks:
+  edge: {}                   # players (LAN) -> nginx : the only network with a published port
+  apinet:
+    internal: true           # nginx <-> backend (backend has NO internet egress)
+  datanet:
+    internal: true           # backend <-> postgres only
+  labnet:
+    internal: true           # isolated training range, no egress
+    ipam:
+      config:
+        - subnet: 10.66.0.0/24
+
+volumes:
+  pgdata: {}
