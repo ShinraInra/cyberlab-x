@@ -22,7 +22,8 @@ async def login(body: LoginIn, request: Request, db: AsyncSession = Depends(get_
     key = f"{client_ip(request)}:{body.username.lower()}"
     login_limiter.check(key)
     user = (await db.execute(select(User).where(User.username == body.username))).scalar_one_or_none()
-    if not user or not user.is_active or not verify_password(body.password, user.password_hash):
+    if not user or not user.is_active or user.username.startswith("ai_") \
+            or not verify_password(body.password, user.password_hash):
         login_limiter.fail(key)
         await audit(None, "auth.login", request, success=False, username=body.username)
         raise HTTPException(401, "Invalid username or password")
@@ -36,6 +37,8 @@ async def register(body: RegisterIn, request: Request, db: AsyncSession = Depend
     if not settings.allow_registration:
         raise HTTPException(403, "Registration is disabled by the administrator")
     validate_password_strength(body.password)
+    if body.username.lower().startswith("ai_"):
+        raise HTTPException(400, "Имена, начинающиеся с ai_, зарезервированы для ИИ-противников")
     if (await db.execute(select(User).where(User.username == body.username))).scalar_one_or_none():
         raise HTTPException(409, "Username already taken")
     user = User(username=body.username, display_name=body.display_name, role=body.role,

@@ -101,6 +101,12 @@ pip install httpx websockets
 python3 scripts/smoke_test.py http://localhost:8080
 ```
 
+Тест игровых режимов (Player vs AI за обе стороны, смена роли, Cyber War с двумя WebSocket-игроками, CTF, Replay, результаты, помощник; длится ~4 минуты и завершает текущую игру):
+
+```bash
+python3 scripts/game_test.py http://localhost:8080
+```
+
 ## 5. Проверка компонентов
 
 - `GET /api/health` (без авторизации) — краткий статус: БД, количество узлов онлайн.

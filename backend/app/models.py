@@ -200,5 +200,53 @@ class AppSetting(Base):
     value: Mapped[dict] = mapped_column(JSON)
 
 
+class GameSession(Base):
+    """One played game (Cyber War, Player vs AI, CTF, Training). Unique session_id per game."""
+    __tablename__ = "game_sessions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(16))  # cyber_war | pvai | ctf | training
+    status: Mapped[str] = mapped_column(String(12), default="running")  # running | finished
+    round_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
+    created_by: Mapped[int] = mapped_column(Integer)
+    red_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    blue_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ai_side: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    ai_level: Mapped[str | None] = mapped_column(String(14), nullable=True)
+    difficulty: Mapped[str] = mapped_column(String(10), default="normal")
+    minutes: Mapped[int] = mapped_column(Integer, default=30)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class AIDecision(Base):
+    """Every decision of the AI opponent: what it saw, what it chose, why, and what happened."""
+    __tablename__ = "ai_decisions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[str] = mapped_column(String(36), index=True)
+    round_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+    side: Mapped[str] = mapped_column(String(8))
+    level: Mapped[str] = mapped_column(String(14))
+    action: Mapped[str] = mapped_column(String(40))
+    target: Mapped[str] = mapped_column(String(60), default="")
+    reasoning: Mapped[str] = mapped_column(String(400), default="")
+    outcome: Mapped[str] = mapped_column(String(400), default="")
+    success: Mapped[bool] = mapped_column(Boolean, default=False)
+    mistake: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class CtfSubmission(Base):
+    __tablename__ = "ctf_submissions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[str] = mapped_column(String(36), index=True)
+    round_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    challenge: Mapped[str] = mapped_column(String(40))
+    correct: Mapped[bool] = mapped_column(Boolean, default=False)
+    points: Mapped[int] = mapped_column(Integer, default=0)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 __all__ = ["User", "Round", "RoundVuln", "Finding", "Event", "Alert", "LabLog", "Mission", "Evidence",
-           "Incident", "ScoreEntry", "ChatMessage", "AuditLog", "AppSetting", "Float"]
+           "Incident", "ScoreEntry", "ChatMessage", "AuditLog", "AppSetting", "GameSession", "AIDecision", "CtfSubmission", "Float"]

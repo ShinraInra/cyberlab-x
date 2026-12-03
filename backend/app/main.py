@@ -20,7 +20,8 @@ from .health import check_db
 from .hub import Client, hub
 from .lab.engine import engine, iso
 from .models import ChatMessage
-from .routers import admin, auth, blue, lab, red
+from .game.ai_opponent import ai_controller
+from .routers import admin, auth, blue, game, lab, red
 from .routers.lab import chat_dict
 from .security import audit, user_from_token
 from .seed import seed_users
@@ -36,8 +37,11 @@ async def lifespan(app: FastAPI):
     await init_db()
     await seed_users()
     await engine.startup()
+    engine.end_hooks += [ai_controller.on_round_end, game.on_round_end]
+    await ai_controller.start_for_round()  # resume the AI opponent of a game that was running before a restart
     log.info("CYBERLAB X backend ready (lab mode: %s)", settings.lab_mode)
     yield
+    ai_controller.stop()
     await engine.shutdown()
 
 
@@ -81,7 +85,7 @@ async def unhandled(request: Request, exc: Exception):
     return JSONResponse({"detail": "Internal server error"}, status_code=500)
 
 
-for r in (auth.router, lab.router, red.router, blue.router, admin.router):
+for r in (auth.router, lab.router, red.router, blue.router, admin.router, game.router):
     app.include_router(r)
 
 

@@ -56,6 +56,7 @@ def default_state() -> dict:
         "round_id": None, "difficulty": None, "vulns": {}, "firewall": [], "fw_seq": 0, "waf": False,
         "rules": {k: v["default"] for k, v in RULES.items()}, "services_off": [], "attacker_blocked_until": 0,
         "block_cooldown_until": 0, "db_password": secrets.token_hex(16), "audit_cooldown": {}, "stats": {},
+        "mode": None, "session_id": None, "ai": None,
     }
 
 
@@ -74,6 +75,7 @@ class LabEngine:
         self.runtimes: list = []
         self.last_push_ok: dict[str, bool] = {}
         self.honeypot_bonus_at = 0.0
+        self.end_hooks: list = []  # async callables(round_id, result) run after a round ends
 
     # =================================================================== lifecycle
     async def startup(self) -> None:
@@ -249,7 +251,9 @@ class LabEngine:
             await hub.broadcast({"type": "missions_changed"})
 
     # =================================================================== rounds
-    async def start_round(self, user: User, difficulty: str, minutes: int) -> int:
+    async def start_round(self, user: User, difficulty: str, minutes: int, *, mode: str = "cyber_war",
+                          red_id: int | None = None, blue_id: int | None = None, session_id: str | None = None,
+                          ai: dict | None = None, keys: list[str] | None = None) -> int:
         if difficulty not in DIFF_MULT:
             raise ActionError("difficulty must be easy, normal or hard")
         minutes = max(5, min(int(minutes), 180))
@@ -257,19 +261,21 @@ class LabEngine:
             if self.state.get("round_id"):
                 raise ActionError("A round is already running")
             rng = random.Random()
-            keys = pick_scenario(difficulty, rng)
+            keys = keys or pick_scenario(difficulty, rng)
             async with SessionLocal() as db:
                 red = (await db.execute(select(User).where(User.role == "red", User.is_active.is_(True)))).scalars().all()
                 blue = (await db.execute(select(User).where(User.role == "blue", User.is_active.is_(True)))).scalars().all()
                 online = {p["user_id"] for p in hub.presence()}
                 pick = lambda users: next((u.id for u in users if u.id in online), users[0].id if users else None)
                 rnd = Round(difficulty=difficulty, ends_at=utcnow() + timedelta(minutes=minutes),
-                            red_user_id=pick(red), blue_user_id=pick(blue), state={})
+                            red_user_id=red_id if red_id is not None else (pick(red) if mode == "cyber_war" else None),
+                            blue_user_id=blue_id if blue_id is not None else (pick(blue) if mode == "cyber_war" else None),
+                            state={})
                 db.add(rnd)
                 await db.flush()
                 state = default_state()
                 state.update(round_id=rnd.id, difficulty=difficulty, ends_at=iso(rnd.ends_at),
-                             started_at=iso(rnd.started_at or utcnow()))
+                             started_at=iso(rnd.started_at or utcnow()), mode=mode, session_id=session_id, ai=ai)
                 for key, v in CATALOG.items():
                     active = key in keys
                     rv = RoundVuln(round_id=rnd.id, key=key, node=v["node"], category=v["category"],
@@ -279,8 +285,9 @@ class LabEngine:
                     if active:
                         state["vulns"][key] = {"id": rv.id, "active": True, "flag": rv.flag, "remediated": False,
                                                "captured": False, "observed": False, "blue_found": False}
-                for m in mission_mod.generate(keys, rng):
-                    db.add(Mission(round_id=rnd.id, **m))
+                if mode in ("cyber_war", "pvai", "training"):
+                    for m in mission_mod.generate(keys, rng):
+                        db.add(Mission(round_id=rnd.id, **m))
                 rnd.state = state
                 await db.commit()
                 rid = rnd.id
@@ -305,23 +312,30 @@ class LabEngine:
                 rnd.winner = "red" if rnd.red_score > rnd.blue_score else "blue" if rnd.blue_score > rnd.red_score else "draw"
                 rnd.state = self.state
                 await db.commit()
-                await self._apply_progression(db, rnd)
+                mode = self.state.get("mode") or "cyber_war"
+                if mode in ("cyber_war", "pvai"):
+                    await self._apply_progression(db, rnd, elo=mode == "cyber_war")
                 from .reports import build_report
 
                 rnd.report = await build_report(db, rnd, reason)
                 await db.commit()
                 winner = rnd.winner
             self.state = {**default_state(), "rules": self.state.get("rules", default_state()["rules"])}
+        for hook in self.end_hooks:
+            try:
+                await hook(rid, {"winner": winner, "reason": reason})
+            except Exception:
+                log.exception("round end hook failed")
         await self.push_configs()
         await self.emit("system", "round", f"Round #{rid} finished ({reason}). Winner: {winner.upper()}",
                         severity="info", actor=user)
         await hub.broadcast({"type": "round", "action": "finished", "round_id": rid, "winner": winner})
         return {"round_id": rid, "winner": winner}
 
-    async def _apply_progression(self, db, rnd: Round) -> None:
+    async def _apply_progression(self, db, rnd: Round, elo: bool = True) -> None:
         red = await db.get(User, rnd.red_user_id) if rnd.red_user_id else None
         blue = await db.get(User, rnd.blue_user_id) if rnd.blue_user_id else None
-        if red and blue:
+        if red and blue and elo:
             exp_red = 1 / (1 + 10 ** ((blue.rating - red.rating) / 400))
             s_red = 1.0 if rnd.winner == "red" else 0.0 if rnd.winner == "blue" else 0.5
             delta = round(32 * (s_red - exp_red))
@@ -607,7 +621,8 @@ class LabEngine:
         v["blue_found"] = True
         await self.add_score("blue", 40, f"Identified: {CATALOG[key]['title']}", user)
         await self.emit("blue", "identify", f"Issue identified via {how}: {CATALOG[key]['title']}", visibility="blue",
-                        node=CATALOG[key]["node"], severity=CATALOG[key]["severity"], actor=user)
+                        node=CATALOG[key]["node"], severity=CATALOG[key]["severity"], actor=user,
+                        data={"key": key, "how": how})
         return True
 
     def _blue_vuln_view(self, key: str) -> dict:
@@ -782,6 +797,8 @@ class LabEngine:
         if not self.state.get("round_id"):
             return None
         return {"id": self.state["round_id"], "difficulty": self.state.get("difficulty"),
+                "mode": self.state.get("mode") or "cyber_war", "session_id": self.state.get("session_id"),
+                "ai": self.state.get("ai"),
                 "started_at": self.state.get("started_at"), "ends_at": self.state.get("ends_at"),
                 "vulns_total": len(self.state.get("vulns", {}))}
 

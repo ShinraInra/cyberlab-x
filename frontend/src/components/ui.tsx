@@ -179,3 +179,15 @@ export function Code({ children, className }: { children: ReactNode; className?:
 }
 
 export const NODE_OPTIONS = ["web-01", "db-01", "test-01", "hp-01", "mon-01", "fw-01"];
+
+/** Accessible tooltip: shows on hover and keyboard focus. */
+export function Tip({ text, children, className }: { text: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <span className={cx("group/tip relative inline-flex", className)} tabIndex={0}>
+      {children}
+      <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 hidden w-max max-w-[min(260px,80vw)] -translate-x-1/2 rounded-lg border border-ink-500 bg-ink-900 px-3 py-2 text-left text-xs font-normal normal-case leading-relaxed tracking-normal text-ink-100 shadow-xl animate-fadeIn group-hover/tip:block group-focus/tip:block">
+        {text}
+      </span>
+    </span>
+  );
+}

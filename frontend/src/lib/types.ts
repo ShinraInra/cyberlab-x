@@ -28,6 +28,7 @@ export interface Player { user_id: number; username: string; display_name: strin
 export interface RoundInfo {
   id: number; difficulty: string; started_at: string; ends_at: string; vulns_total: number;
   players?: { red: string | null; blue: string | null };
+  mode?: string; session_id?: string | null; ai?: { side: string; level: string } | null;
 }
 
 export interface LabState {

@@ -38,3 +38,29 @@ body {
   .tbl td { @apply border-b border-ink-700/60 px-3 py-2 align-top; }
   .tbl tr:hover td { @apply bg-ink-800/40; }
 }
+
+/* ---------------------------------------------------------------- Battle Arena */
+@keyframes arenaRain { from { transform: translateY(-50%); } to { transform: translateY(0%); } }
+.arena-rain { animation: arenaRain 6s linear infinite; }
+@keyframes arenaVs {
+  0% { transform: scale(1.6); filter: blur(6px) brightness(2.2); opacity: 0; }
+  35% { transform: scale(.94); filter: none; opacity: 1; }
+  55% { transform: scale(1.04) translateX(-2px); }
+  70% { transform: scale(1) translateX(2px); }
+  100% { transform: none; }
+}
+.arena-vs { animation: arenaVs .9s cubic-bezier(.2,.8,.2,1) both; text-shadow: 0 0 24px rgba(0,245,160,.55), 0 0 2px #fff; }
+@keyframes arenaLeft { from { transform: translateX(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes arenaRight { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.arena-left { animation: arenaLeft .8s cubic-bezier(.2,.8,.2,1) both; }
+.arena-right { animation: arenaRight .8s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes arenaFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.arena-float { animation: arenaFloat 5s ease-in-out infinite; }
+@keyframes arenaShake { 0%,100% { transform: none; } 20% { transform: translateX(-3px); } 40% { transform: translateX(3px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(1px); } }
+.arena-shake { animation: arenaShake .35s ease-in-out; }
+.mode-card { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.mode-card:hover { transform: translateY(-4px); }
+@media (prefers-reduced-motion: reduce) {
+  .arena-rain, .arena-vs, .arena-left, .arena-right, .arena-float, .arena-shake, .animate-dash, .animate-pulse { animation: none !important; }
+  .mode-card:hover { transform: none; }
+}
