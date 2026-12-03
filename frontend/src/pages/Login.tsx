@@ -5,6 +5,9 @@ import { useLab } from "../lib/store";
 import type { User } from "../lib/types";
 import { Field, Spinner, cx } from "../components/ui";
 
+/** demo passwords are only hinted on localhost / private LAN addresses, never on a public URL */
+const LOCAL_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|\[?::1\]?$)/.test(location.hostname);
+
 export default function Login() {
   const { login } = useLab();
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -87,10 +90,10 @@ export default function Login() {
           <button type="button" className="text-sm text-ink-300 hover:text-neon" onClick={() => { setMode(mode === "login" ? "register" : "login"); setErr(null); }}>
             {mode === "login" ? "No account? Register a new operator" : "Already registered? Sign in"}
           </button>
-          <div className="mt-auto rounded-lg border border-ink-700 bg-ink-950/60 p-3 font-mono text-[11px] leading-relaxed text-ink-300">
+          {LOCAL_HOST && <div className="mt-auto rounded-lg border border-ink-700 bg-ink-950/60 p-3 font-mono text-[11px] leading-relaxed text-ink-300">
             Demo accounts (change after first login):<br />
             <span className="text-threat">red</span> / RedTeam!2026 · <span className="text-azure">blue</span> / BlueTeam!2026 · <span className="text-amber">admin</span> / Admin!2026
-          </div>
+          </div>}
         </form>
       </div>
     </div>
