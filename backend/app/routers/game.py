@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
 from ..game import assistant
 from ..game.ai_opponent import LEVELS, ai_controller
+from ..game import progress
 from ..game.kb import VULN_KB
 from ..game.results import build_replay, build_result, session_for_round
 from ..hub import hub
@@ -30,6 +31,7 @@ MODES = {
     "pvai": {"title": "PLAYER VS AI", "players": 1},
     "ctf": {"title": "CTF ARENA", "players": 1},
     "training": {"title": "TRAINING MODE", "players": 1},
+    "daily": {"title": "ЗАДАНИЕ ДНЯ", "players": 1},
 }
 CTF_COUNT = {"easy": 3, "normal": 5, "hard": 6}
 FLAG_KEYS = [k for k, v in CATALOG.items() if v["evidence"] == "flag"]
@@ -97,14 +99,21 @@ async def modes(user: User = Depends(current_user), db: AsyncSession = Depends(g
 @router.post("/sessions")
 async def create_session(body: SessionIn, request: Request, user: User = Depends(current_user),
                          db: AsyncSession = Depends(get_db)):
-    if user.role == "admin":
-        raise HTTPException(403, "Администратор не участвует в играх — войдите аккаунтом игрока")
+    return await start_game(db, request, user, mode=body.mode, side=body.side, ai_level=body.ai_level,
+                            difficulty=body.difficulty, minutes=body.minutes)
+
+
+async def start_game(db, request: Request, user: User, *, mode: str, side: str = "red", ai_level: str = "beginner",
+                     difficulty: str = "normal", minutes: int = 20, keys: list[str] | None = None) -> dict:
+    """Shared by the arena, the daily challenge and lesson practice."""
+    body = SessionIn.model_construct(mode=mode, side=side, ai_level=ai_level, difficulty=difficulty, minutes=minutes)
+    if user.role not in ("red", "blue"):
+        raise HTTPException(403, "Администратор и учитель не участвуют в играх — войдите аккаунтом игрока")
     if engine.state.get("round_id"):
         raise HTTPException(409, "Уже идёт игра. Вернитесь в неё или завершите её.")
-    side = "red" if body.mode == "ctf" else body.side
+    side = "red" if body.mode in ("ctf", "daily") else body.side
     red_id = blue_id = None
     ai = None
-    keys = None
     if body.mode == "cyber_war":
         opp = [p for p in _opponents(user) if p["role"] != side]
         if not opp:
@@ -119,12 +128,14 @@ async def create_session(body: SessionIn, request: Request, user: User = Depends
         ai_name = "ai_blue" if side == "red" else "ai_red"
         ai_user = (await db.execute(select(User).where(User.username == ai_name))).scalar_one_or_none()
         if not ai_user:
-            raise HTTPException(500, "AI account missing")
+            raise HTTPException(500, "Не найдена учётная запись ИИ")
         red_id, blue_id = (user.id, ai_user.id) if side == "red" else (ai_user.id, user.id)
         ai = {"side": "blue" if side == "red" else "red", "level": body.ai_level, "user_id": ai_user.id}
     elif body.mode == "ctf":
         red_id = user.id
         keys = sorted(random.sample(FLAG_KEYS, CTF_COUNT[body.difficulty]))
+    elif body.mode == "daily":
+        red_id = user.id
     else:  # training
         red_id, blue_id = (user.id, None) if side == "red" else (None, user.id)
     # switch the player's team if needed (new token, old one is invalidated)
@@ -223,7 +234,7 @@ async def replay(round_id: int, user: User = Depends(current_user), db: AsyncSes
 
 
 async def on_round_end(round_id: int, res: dict) -> None:
-    """Engine hook: close the game session and store its result summary."""
+    """Engine hook: close the game session, store its result summary, evaluate achievements."""
     from ..db import SessionLocal
     async with SessionLocal() as db:
         gs = await session_for_round(db, round_id)
@@ -234,12 +245,13 @@ async def on_round_end(round_id: int, res: dict) -> None:
             gs.result = {"winner": rnd.winner, "scores": {"red": rnd.red_score, "blue": rnd.blue_score},
                          "reason": res.get("reason")}
             await db.commit()
+        await progress.check_round(db, round_id)
     await hub.broadcast({"type": "session", "action": "finished", "round_id": round_id, "winner": res.get("winner")})
 
 
 # ------------------------------------------------------------------ CTF arena
 def _ctf_active() -> bool:
-    return engine.state.get("mode") == "ctf" and bool(engine.state.get("round_id"))
+    return engine.state.get("mode") in ("ctf", "daily") and bool(engine.state.get("round_id"))
 
 
 @router.get("/ctf/challenges")
@@ -269,6 +281,7 @@ async def ctf_submit(body: FlagIn, request: Request, user: User = Depends(curren
     if not _ctf_active():
         raise HTTPException(409, "CTF-игра сейчас не идёт")
     rid, sid = engine.state["round_id"], engine.state.get("session_id") or ""
+    is_daily = engine.state.get("mode") == "daily"  # captured now: a single-flag daily round ends on submit
     v = engine.state.get("vulns", {}).get(body.challenge)
     if not v:
         raise HTTPException(404, "Нет такого задания в этой игре")
@@ -295,6 +308,7 @@ async def ctf_submit(body: FlagIn, request: Request, user: User = Depends(curren
     await db.commit()
     await audit(user, "ctf.submit", request, challenge=body.challenge, correct=correct)
     if correct:
+        await progress.on_flag(db, user.id, rid, daily=is_daily)
         await hub.broadcast({"type": "ctf", "user": user.display_name, "challenge": body.challenge})
     return {"correct": correct, "points": points, "message": message}
 

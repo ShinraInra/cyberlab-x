@@ -4,6 +4,7 @@ import Layout from "./components/Layout";
 import { RoleGate, Spinner, Toasts } from "./components/ui";
 import { useLab, useStream } from "./lib/store";
 import { useCurrentGame } from "./lib/game";
+import { play } from "./lib/sound";
 import Arena from "./pages/Arena";
 import Ctf from "./pages/Ctf";
 import Replay from "./pages/Replay";
@@ -28,6 +29,12 @@ import Reports from "./pages/Reports";
 import Chat from "./pages/Chat";
 import SettingsPage from "./pages/Settings";
 import Admin from "./pages/Admin";
+import Profile from "./pages/Profile";
+import { LearnLesson, LearnList } from "./pages/Learn";
+import DailyPage from "./pages/Daily";
+import Tournaments from "./pages/Tournaments";
+import Teacher from "./pages/Teacher";
+import Guide from "./components/Guide";
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { err: Error | null }> {
   state = { err: null as Error | null };
@@ -63,6 +70,12 @@ export default function App() {
           <Route path="/replay/:roundId" element={<Replay />} />
           <Route path="/result/:roundId" element={<Result />} />
           <Route path="/assistant" element={<Assistant />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/learn" element={<LearnList />} />
+          <Route path="/learn/:key" element={<LearnLesson />} />
+          <Route path="/daily" element={<DailyPage />} />
+          <Route path="/tournaments" element={<Tournaments />} />
+          <Route path="/teacher" element={<RoleGate roles={["teacher", "admin"]}><Teacher /></RoleGate>} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/red" element={<RoleGate roles={[...red]}><RedPanel /></RoleGate>} />
           <Route path="/scanner" element={<RoleGate roles={[...red]}><Scanner /></RoleGate>} />
@@ -85,6 +98,7 @@ export default function App() {
         </Routes>
       </ErrorBoundary>
       <GameWatcher />
+      <Guide />
       <Toasts />
     </Layout>
   );
@@ -101,7 +115,9 @@ function GameWatcher() {
   }, [game]);
   useStream("session", (m) => {
     if (m.action === "finished" && mine.current && mine.current.round === m.round_id) {
+      const side = mine.current.side;
       mine.current = null;
+      play(m.winner === side ? "victory" : m.winner === "draw" ? "click" : "defeat");
       notify("info", "Игра окончена — смотрим результаты");
       navigate(`/result/${m.round_id}`);
     }

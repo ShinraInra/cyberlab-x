@@ -7,22 +7,22 @@ import urllib.parse
 from collections import defaultdict, deque
 
 RULES: dict[str, dict] = {
-    "honeypot_touch": dict(title="Honeypot interaction", severity="critical", default=True, locked=True,
-                           description="Any connection to the decoy host hp-01."),
-    "port_scan": dict(title="Port scan detected", severity="high", default=True,
-                      description=">= 6 distinct ports touched on one host from one source within 20s."),
-    "bruteforce": dict(title="Authentication brute force", severity="high", default=True,
-                       description=">= 3 failed logins on one service within 60s."),
-    "sqli_signature": dict(title="SQL injection attempt", severity="critical", default=False,
-                           description="SQL meta-characters / UNION SELECT in HTTP parameters."),
-    "xss_signature": dict(title="Cross-site scripting attempt", severity="high", default=False,
-                          description="Script tags / event handlers in HTTP parameters."),
-    "sensitive_file": dict(title="Sensitive file access", severity="high", default=False,
-                           description="Requests for dotfiles, backups or config files."),
-    "idor_enum": dict(title="Object enumeration (IDOR)", severity="medium", default=False,
-                      description="Access to other users' objects via the profile API."),
-    "anon_login": dict(title="Anonymous / default credential login", severity="high", default=False,
-                       description="Successful anonymous FTP or default DB login."),
+    "honeypot_touch": dict(title="Обращение к ловушке", severity="critical", default=True, locked=True,
+                           description="Любое подключение к узлу-приманке hp-01."),
+    "port_scan": dict(title="Сканирование портов", severity="high", default=True,
+                      description="Не меньше 6 разных портов одного узла с одного источника за 20 с."),
+    "bruteforce": dict(title="Подбор пароля", severity="high", default=True,
+                       description="Не меньше 3 неудачных входов в одну службу за 60 с."),
+    "sqli_signature": dict(title="Попытка SQL-инъекции", severity="critical", default=False,
+                           description="Спецсимволы SQL / UNION SELECT в параметрах HTTP."),
+    "xss_signature": dict(title="Попытка XSS", severity="high", default=False,
+                          description="Теги script / обработчики событий в параметрах HTTP."),
+    "sensitive_file": dict(title="Доступ к секретным файлам", severity="high", default=False,
+                           description="Запросы скрытых файлов, бэкапов и конфигов."),
+    "idor_enum": dict(title="Перебор чужих объектов (IDOR)", severity="medium", default=False,
+                      description="Доступ к чужим профилям через API."),
+    "anon_login": dict(title="Вход анонимно или с паролем по умолчанию", severity="high", default=False,
+                       description="Успешный анонимный вход в FTP или вход в БД с паролем по умолчанию."),
 }
 
 # which vulnerability an acknowledged alert helps Blue identify
@@ -62,11 +62,11 @@ class Detector:
             return out  # Blue Team's own authorised audit traffic
 
         if ev.get("honeypot"):
-            fire("honeypot_touch", f"Decoy {node}:{ev.get('port')} touched by {src}",
+            fire("honeypot_touch", f"Ловушка {node}:{ev.get('port')}: обращение от {src}",
                  port=ev.get("port"), type=etype, data=ev.get("data") or ev.get("user"))
 
         if etype == "fw_sweep":
-            fire("port_scan", f"Network sweep of {ev.get('targets')} from {src} ({ev.get('live')} hosts answered)",
+            fire("port_scan", f"Обход сети {ev.get('targets')} с {src} (ответили узлов: {ev.get('live')})",
                  ports=ev.get("ports"))
 
         if etype in ("tcp_connect", "http_access", "fw_conn"):
@@ -77,12 +77,12 @@ class Detector:
                 q.popleft()
             distinct = {p for _, p in q}
             if len(distinct) >= 6:
-                fire("port_scan", f"Port scan against {node} from {src}", ports=sorted(distinct))
+                fire("port_scan", f"Сканирование портов {node} с {src}", ports=sorted(distinct))
                 q.clear()
 
         if etype == "auth_attempt":
             if ev.get("success") and (ev.get("proto") in ("ftp", "db")):
-                fire("anon_login", f"{ev.get('proto').upper()} login as '{ev.get('user')}' succeeded on {node}",
+                fire("anon_login", f"Успешный вход {ev.get('proto').upper()} как '{ev.get('user')}' на {node}",
                      user=ev.get("user"), proto=ev.get("proto"))
             elif not ev.get("success"):
                 key = (src, node, ev.get("port"))
@@ -91,7 +91,7 @@ class Detector:
                 while q and q[0] < now - 60:
                     q.popleft()
                 if len(q) >= 3:
-                    fire("bruteforce", f"Brute force on {node}:{ev.get('port')} ({ev.get('proto')})",
+                    fire("bruteforce", f"Подбор пароля на {node}:{ev.get('port')} ({ev.get('proto')})",
                          attempts=len(q), last_user=ev.get("user"))
                     q.clear()
 
@@ -99,15 +99,15 @@ class Detector:
             path = ev.get("path", "")
             query = urllib.parse.unquote_plus(ev.get("query", "") or "")
             if SQLI_RE.search(query):
-                fire("sqli_signature", f"SQLi pattern in {path} on {node}", path=path, query=query[:300])
+                fire("sqli_signature", f"Признаки SQL-инъекции в {path} на {node}", path=path, query=query[:300])
             if XSS_RE.search(query):
-                fire("xss_signature", f"XSS pattern in {path} on {node}", path=path, query=query[:300])
+                fire("xss_signature", f"Признаки XSS в {path} на {node}", path=path, query=query[:300])
             if path in SENSITIVE_PATHS or path.startswith("/.git") or path.endswith(".bak"):
-                fire("sensitive_file", f"Sensitive path {path} requested on {node} (HTTP {ev.get('status')})",
+                fire("sensitive_file", f"Запрос секретного пути {path} на {node} (HTTP {ev.get('status')})",
                      path=path, status=ev.get("status"), reveals=SENSITIVE_PATHS.get(path))
             m = re.match(r"^/api/profile/(\d+)$", path)
             if m and m.group(1) != "2":
-                fire("idor_enum", f"Profile #{m.group(1)} accessed by non-owner on {node}", path=path,
+                fire("idor_enum", f"Чужой профиль #{m.group(1)} запрошен на {node}", path=path,
                      status=ev.get("status"))
         return out
 

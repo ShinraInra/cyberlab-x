@@ -248,5 +248,92 @@ class CtfSubmission(Base):
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class Achievement(Base):
+    __tablename__ = "achievements"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    key: Mapped[str] = mapped_column(String(30))
+    round_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class LessonProgress(Base):
+    __tablename__ = "lesson_progress"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    lesson: Mapped[str] = mapped_column(String(40))
+    best_score: Mapped[int] = mapped_column(Integer, default=0)
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    practiced: Mapped[bool] = mapped_column(Boolean, default=False)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Tournament(Base):
+    __tablename__ = "tournaments"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | running | finished
+    wins_needed: Mapped[int] = mapped_column(Integer, default=2)  # series to 2 (Bo3) or 3 (Bo5) wins
+    difficulty: Mapped[str] = mapped_column(String(10), default="normal")
+    minutes: Mapped[int] = mapped_column(Integer, default=15)
+    created_by: Mapped[int] = mapped_column(Integer)
+    winner_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class TournamentPlayer(Base):
+    __tablename__ = "tournament_players"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tournament_id: Mapped[int] = mapped_column(Integer, index=True)
+    user_id: Mapped[int] = mapped_column(Integer)
+
+
+class TournamentMatch(Base):
+    __tablename__ = "tournament_matches"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tournament_id: Mapped[int] = mapped_column(Integer, index=True)
+    stage: Mapped[int] = mapped_column(Integer)  # 1 = first round of the bracket
+    slot: Mapped[int] = mapped_column(Integer)
+    p1_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    p2_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    p1_wins: Mapped[int] = mapped_column(Integer, default=0)
+    p2_wins: Mapped[int] = mapped_column(Integer, default=0)
+    winner_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(10), default="waiting")  # waiting | ready | playing | done
+    games: Mapped[list] = mapped_column(JSON, default=list)  # [{round_id, red_id, blue_id, winner_id}]
+
+
+class StudyGroup(Base):
+    __tablename__ = "study_groups"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    teacher_id: Mapped[int] = mapped_column(Integer, index=True)
+    code: Mapped[str] = mapped_column(String(12), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class GroupMember(Base):
+    __tablename__ = "group_members"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(Integer, index=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Assignment(Base):
+    __tablename__ = "assignments"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(Integer, index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(10))  # lesson | daily | game
+    target: Mapped[str] = mapped_column(String(40), default="")  # lesson key or game mode
+    note: Mapped[str] = mapped_column(String(500), default="")
+    due: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 __all__ = ["User", "Round", "RoundVuln", "Finding", "Event", "Alert", "LabLog", "Mission", "Evidence",
-           "Incident", "ScoreEntry", "ChatMessage", "AuditLog", "AppSetting", "GameSession", "AIDecision", "CtfSubmission", "Float"]
+           "Incident", "ScoreEntry", "ChatMessage", "AuditLog", "AppSetting", "GameSession", "AIDecision", "CtfSubmission", "Achievement", "LessonProgress",
+           "Tournament", "TournamentPlayer", "TournamentMatch", "StudyGroup", "GroupMember", "Assignment", "Float"]

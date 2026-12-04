@@ -150,7 +150,7 @@ def main():
     out = c.post("/api/terminal", json={"command": "scan db-01"}, headers=R).json()["output"]
     check("5432" in out, "browser terminal scan works")
     out = c.post("/api/terminal", json={"command": "bash -c id"}, headers=R).json()["output"]
-    check("not found" in out, "no shell commands in terminal")
+    check("не найдена" in out and "uid=" not in out, "no shell commands in terminal")
     leak = c.post("/api/blue/leak-scan", headers=B).json()["results"]
     check(any(x["secrets"] for x in leak), "data-leak scan found exposed secrets")
     check(c.get("/api/lab/missions", headers=R).status_code == 200, "missions")

@@ -14,22 +14,22 @@ export default function Chat() {
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs.length, ch]);
   const send = () => {
     if (!text.trim()) return;
-    if (!sendChat(ch, text.trim())) return notify("err", "Not connected — message not sent");
+    if (!sendChat(ch, text.trim())) return notify("err", "Нет соединения — сообщение не отправлено");
     setText("");
   };
   return (
     <div className="space-y-5">
-      <PageHeader title="Team Chat" subtitle="Real-time messaging over WebSocket. Team channels are private — enforced by the server." icon={<MessagesSquare className="h-5 w-5" />} />
+      <PageHeader title="Чат команд" subtitle="Сообщения в реальном времени по WebSocket. Командные каналы закрыты — это проверяет сервер." icon={<MessagesSquare className="h-5 w-5" />} />
       <div className="grid gap-5 lg:grid-cols-[220px_1fr]">
         <div className="space-y-5">
-          <Panel title="Channels" bodyClass="p-2">
+          <Panel title="Каналы" bodyClass="p-2">
             {channels.map((c) => (
               <button key={c} onClick={() => setCh(c)} className={cx("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm", ch === c ? "bg-ink-700 text-white" : "text-ink-300 hover:bg-ink-800")}>
-                {c === "all" ? "#" : <Lock className="h-3.5 w-3.5" />}<span>{c === "all" ? "general" : `${c}-team`}</span>
+                {c === "all" ? "#" : <Lock className="h-3.5 w-3.5" />}<span>{c === "all" ? "общий" : `команда ${c.toUpperCase()}`}</span>
                 <span className="ml-auto font-mono text-[10px] text-ink-400">{chat.filter((m) => m.channel === c).length}</span>
               </button>))}
           </Panel>
-          <Panel title="Online">{players.map((p) => <div key={p.user_id} className="flex items-center gap-2 py-1 text-sm"><Dot tone={p.role === "red" ? "red" : p.role === "blue" ? "blue" : "amber"} pulse /><span className="text-ink-100">{p.display_name}</span></div>)}</Panel>
+          <Panel title="В сети">{players.map((p) => <div key={p.user_id} className="flex items-center gap-2 py-1 text-sm"><Dot tone={p.role === "red" ? "red" : p.role === "blue" ? "blue" : "amber"} pulse /><span className="text-ink-100">{p.display_name}</span></div>)}</Panel>
         </div>
         <Panel bodyClass="p-0">
           <div className="h-[60vh] space-y-3 overflow-y-auto p-4">
@@ -43,11 +43,11 @@ export default function Chat() {
                   </div>
                 </div>);
             })}
-            {!msgs.length && <div className="pt-20 text-center text-sm text-ink-400">No messages in this channel yet.</div>}
+            {!msgs.length && <div className="pt-20 text-center text-sm text-ink-400">В этом канале пока нет сообщений.</div>}
             <div ref={end} />
           </div>
           <div className="flex gap-2 border-t border-ink-700 p-3">
-            <input className="input" placeholder={`Message ${ch === "all" ? "#general" : ch + "-team"}`} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} />
+            <input className="input" placeholder={`Сообщение в ${ch === "all" ? "#общий" : "канал команды " + ch.toUpperCase()}`} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} />
             <button className="btn-primary" onClick={send}><Send className="h-4 w-4" /></button>
           </div>
         </Panel>

@@ -181,18 +181,18 @@ class LabGateway:
         self._enforce(node, None, team)
         if spec.get("virtual"):
             return {"node": node, "ip": spec["ip"], "engine": "gateway", "ports": [],
-                    "note": "fw-01 is the lab gateway you are connected through; it exposes no services."}
+                    "note": "fw-01 — шлюз лаборатории, через который вы подключены; служб на нём нет."}
         ports = sorted({p for p in (ports or SCAN_PORTS) if p in SCAN_PORTS})
         if use_nmap and self.nmap_path:
             try:
                 return await self._nmap(node, ports)
             except Exception as exc:  # fall back to the built-in scanner
                 result = await self._connect_scan(node, ports)
-                result["note"] = f"nmap failed ({exc}); used built-in connect scanner"
+                result["note"] = f"nmap не сработал ({exc}); использован встроенный сканер"
                 return result
         result = await self._connect_scan(node, ports)
         if use_nmap and not self.nmap_path:
-            result["note"] = "nmap not installed in this backend; used built-in connect scanner"
+            result["note"] = "nmap не установлен на сервере; использован встроенный сканер"
         return result
 
     async def _connect_scan(self, node: str, ports: list[int]) -> dict:

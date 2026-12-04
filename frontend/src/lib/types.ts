@@ -1,4 +1,4 @@
-export type Role = "red" | "blue" | "admin";
+export type Role = "red" | "blue" | "admin" | "teacher";
 
 export interface User {
   id: number; username: string; display_name: string; role: Role; xp: number; level: number;

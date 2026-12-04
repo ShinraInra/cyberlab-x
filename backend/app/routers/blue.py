@@ -148,7 +148,7 @@ async def incident_create(body: IncidentIn, user: User = Depends(BLUE), db: Asyn
 async def incident_patch(iid: int, body: IncidentPatch, user: User = Depends(BLUE), db: AsyncSession = Depends(get_db)):
     inc = await db.get(Incident, iid)
     if not inc:
-        raise HTTPException(404, "not found")
+        raise HTTPException(404, "Не найдено")
     if body.status:
         inc.status = body.status
     if body.notes is not None:

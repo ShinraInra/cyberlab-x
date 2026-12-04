@@ -68,8 +68,9 @@ const SEV: Record<string, string> = {
   low: "bg-cyan/10 text-cyan border-cyan/40",
   info: "bg-ink-700 text-ink-200 border-ink-500",
 };
+const SEV_LABEL: Record<string, string> = { critical: "критично", high: "высокая", medium: "средняя", low: "низкая", info: "инфо" };
 export function SevBadge({ sev }: { sev: Severity | string }) {
-  return <span className={cx("inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider", SEV[sev] ?? SEV.info)}>{sev}</span>;
+  return <span className={cx("inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider", SEV[sev] ?? SEV.info)}>{SEV_LABEL[sev] ?? sev}</span>;
 }
 
 export function Badge({ children, tone = "neutral", className }: { children: ReactNode; tone?: "neutral" | "red" | "blue" | "green" | "amber"; className?: string }) {
@@ -85,7 +86,7 @@ export function Badge({ children, tone = "neutral", className }: { children: Rea
 
 export function TeamBadge({ team }: { team: string }) {
   const tone = team === "red" ? "red" : team === "blue" ? "blue" : team === "lab" ? "amber" : "neutral";
-  return <Badge tone={tone as any} className="font-mono uppercase">{team}</Badge>;
+  return <Badge tone={tone as any} className="font-mono uppercase">{({ lab: "лаб", system: "система" } as Record<string, string>)[team] ?? team}</Badge>;
 }
 
 export function Dot({ tone = "green", pulse }: { tone?: "green" | "red" | "amber" | "gray" | "blue"; pulse?: boolean }) {

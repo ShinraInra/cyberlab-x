@@ -10,7 +10,7 @@ LAB_SUBNET = "10.66.0.0/24"
 # kind -> used by UI icons; ports -> logical service ports exposed by the node
 NODES: dict[str, dict] = {
     "fw-01": {
-        "name": "Edge Firewall / Lab Gateway",
+        "name": "Межсетевой экран / шлюз",
         "kind": "firewall",
         "ip": "10.66.0.2",
         "ports": [],
@@ -18,35 +18,35 @@ NODES: dict[str, dict] = {
         "os": "CyberLab Gateway",
     },
     "web-01": {
-        "name": "Web Server",
+        "name": "Веб-сервер",
         "kind": "web",
         "ip": "10.66.0.10",
         "ports": [22, 80],
         "os": "Debian 9 (training image)",
     },
     "db-01": {
-        "name": "Database Server",
+        "name": "Сервер базы данных",
         "kind": "database",
         "ip": "10.66.0.20",
         "ports": [22, 5432],
         "os": "Ubuntu 16.04 (training image)",
     },
     "test-01": {
-        "name": "Test Server",
+        "name": "Тестовый сервер",
         "kind": "test",
         "ip": "10.66.0.30",
         "ports": [21, 22, 8080],
         "os": "CentOS 6 (training image)",
     },
     "hp-01": {
-        "name": "Honeypot",
+        "name": "Ловушка (honeypot)",
         "kind": "honeypot",
         "ip": "10.66.0.40",
         "ports": [22, 23, 3389],
         "os": "Windows Server 2008 (decoy)",
     },
     "mon-01": {
-        "name": "Monitoring Server",
+        "name": "Сервер мониторинга",
         "kind": "monitoring",
         "ip": "10.66.0.50",
         "ports": [1514, 9100],

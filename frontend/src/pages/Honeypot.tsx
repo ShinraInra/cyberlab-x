@@ -19,24 +19,24 @@ export default function Honeypot() {
   const sources = new Set(logs.map((l) => l.src));
   return (
     <div className="space-y-5">
-      <PageHeader title="Honeypot Monitor" subtitle="hp-01 (10.66.0.40) is a decoy with fake SSH, Telnet and RDP services. It has no legitimate users — every interaction is suspicious."
-        icon={<Bug className="h-5 w-5" />} accent="azure" right={<Badge tone={node?.online ? "green" : "red"}><Dot tone={node?.online ? "green" : "red"} pulse />{node?.online ? "decoy armed" : "offline"}</Badge>} />
+      <PageHeader title="Ловушка (honeypot)" subtitle="hp-01 (10.66.0.40) — приманка с поддельными SSH, Telnet и RDP. Настоящих пользователей у неё нет, поэтому любое обращение подозрительно."
+        icon={<Bug className="h-5 w-5" />} accent="azure" right={<Badge tone={node?.online ? "green" : "red"}><Dot tone={node?.online ? "green" : "red"} pulse />{node?.online ? "ловушка активна" : "не в сети"}</Badge>} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Interactions" value={logs.length} tone="amber" />
-        <Stat label="Unique sources" value={sources.size} />
-        <Stat label="Captured inputs" value={creds.length} tone="red" />
-        <Stat label="Last touch" value={logs[0] ? fmtTime(logs[0].ts) : "—"} />
+        <Stat label="Обращений" value={logs.length} tone="amber" />
+        <Stat label="Уникальных источников" value={sources.size} />
+        <Stat label="Перехвачено вводов" value={creds.length} tone="red" />
+        <Stat label="Последнее обращение" value={logs[0] ? fmtTime(logs[0].ts) : "—"} />
       </div>
       <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
-        <Panel title="Interaction log" bodyClass="max-h-[600px] overflow-y-auto font-mono text-xs">
+        <Panel title="Журнал обращений" bodyClass="max-h-[600px] overflow-y-auto font-mono text-xs">
           {logs.length ? logs.map((l) => (
             <div key={l.id} className="flex gap-3 border-b border-ink-800 py-1.5"><span className="text-ink-400">{fmtTime(l.ts)}</span><span className="w-12 text-purple-300">:{l.port}</span><span className="w-24 text-ink-300">{l.type}</span><span className="break-all text-ink-100">{l.summary}</span></div>
-          )) : <Empty icon={<Bug className="h-6 w-6" />}>No one has touched the decoy yet.</Empty>}
+          )) : <Empty icon={<Bug className="h-6 w-6" />}>К ловушке пока никто не обращался.</Empty>}
         </Panel>
         <div className="space-y-5">
-          <Panel title="Connections by service"><div className="h-48"><ResponsiveContainer><BarChart data={byPort}><CartesianGrid stroke="#1e2835" strokeDasharray="3 3" /><XAxis dataKey="port" stroke="#4b5b70" fontSize={11} /><YAxis stroke="#4b5b70" fontSize={11} allowDecimals={false} /><Tooltip {...chartTooltip} /><Bar dataKey="n" fill="#c084fc" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div></Panel>
-          <Panel title="Captured credentials & payloads" icon={<KeyRound className="h-4 w-4" />} bodyClass="space-y-1.5 max-h-[320px] overflow-y-auto">
-            {creds.length ? creds.slice(0, 50).map((l) => <div key={l.id} className="rounded border border-ink-700 bg-ink-950/60 px-2 py-1 font-mono text-[11px] text-amber">{l.summary}</div>) : <Empty>Nothing captured.</Empty>}
+          <Panel title="Подключения по службам"><div className="h-48"><ResponsiveContainer><BarChart data={byPort}><CartesianGrid stroke="#1e2835" strokeDasharray="3 3" /><XAxis dataKey="port" stroke="#4b5b70" fontSize={11} /><YAxis stroke="#4b5b70" fontSize={11} allowDecimals={false} /><Tooltip {...chartTooltip} /><Bar dataKey="n" fill="#c084fc" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div></Panel>
+          <Panel title="Перехваченные пароли и данные" icon={<KeyRound className="h-4 w-4" />} bodyClass="space-y-1.5 max-h-[320px] overflow-y-auto">
+            {creds.length ? creds.slice(0, 50).map((l) => <div key={l.id} className="rounded border border-ink-700 bg-ink-950/60 px-2 py-1 font-mono text-[11px] text-amber">{l.summary}</div>) : <Empty>Ничего не перехвачено.</Empty>}
           </Panel>
         </div>
       </div>

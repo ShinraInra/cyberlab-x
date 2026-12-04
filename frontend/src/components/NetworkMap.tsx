@@ -52,7 +52,7 @@ export default function NetworkMap({ selected, onSelect, height = 520 }: {
         </defs>
         {/* subnet frame */}
         <rect x="200" y="30" width="770" height="500" rx="18" fill="none" stroke="#2a3747" strokeDasharray="4 6" />
-        <text x="215" y="52" className="fill-ink-400 font-mono" fontSize="12">LAB NETWORK 10.66.0.0/24 · internal · no internet egress</text>
+        <text x="215" y="52" className="fill-ink-400 font-mono" fontSize="12">УЧЕБНАЯ СЕТЬ 10.66.0.0/24 · внутренняя · без выхода в интернет</text>
 
         {links.map(([a, b]) => {
           const [x1, y1] = POS[a]; const [x2, y2] = POS[b];
@@ -79,7 +79,7 @@ export default function NetworkMap({ selected, onSelect, height = 520 }: {
         <g transform={`translate(${POS.operator[0]},${POS.operator[1]})`}>
           <circle r="34" fill="#0c1016" stroke="#3b8cff" strokeWidth="1.5" />
           <foreignObject x="-12" y="-12" width="24" height="24"><Users className="h-6 w-6 text-azure" /></foreignObject>
-          <text y="56" textAnchor="middle" className="fill-ink-100" fontSize="13" fontWeight="600">Operators</text>
+          <text y="56" textAnchor="middle" className="fill-ink-100" fontSize="13" fontWeight="600">Игроки</text>
           <text y="72" textAnchor="middle" className="fill-ink-400 font-mono" fontSize="11">players (browser)</text>
         </g>
 

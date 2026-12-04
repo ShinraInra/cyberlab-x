@@ -16,7 +16,7 @@ from .models import AuditLog, User
 
 settings = get_settings()
 bearer = HTTPBearer(auto_error=False)
-ROLES = ("red", "blue", "admin")
+ROLES = ("red", "blue", "admin", "teacher")
 
 
 def hash_password(pw: str) -> str:
@@ -32,7 +32,7 @@ def verify_password(pw: str, hashed: str) -> bool:
 
 def validate_password_strength(pw: str) -> None:
     if len(pw) < 10 or pw.lower() == pw or not any(c.isdigit() for c in pw):
-        raise HTTPException(400, "Password must be >= 10 chars and contain upper/lower case letters and a digit")
+        raise HTTPException(400, "Пароль должен быть не короче 10 символов и содержать большие и маленькие буквы и цифру")
 
 
 def create_token(user: User) -> str:
@@ -60,17 +60,17 @@ async def current_user(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer), db: AsyncSession = Depends(get_db)
 ) -> User:
     if not creds:
-        raise HTTPException(401, "Not authenticated")
+        raise HTTPException(401, "Требуется вход")
     user = await user_from_token(creds.credentials, db)
     if not user:
-        raise HTTPException(401, "Invalid or expired session")
+        raise HTTPException(401, "Сеанс недействителен или истёк — войдите снова")
     return user
 
 
 def require_roles(*roles: str):
     async def dep(user: User = Depends(current_user)) -> User:
         if user.role not in roles:
-            raise HTTPException(403, f"This action requires role: {', '.join(roles)}")
+            raise HTTPException(403, f"Действие доступно только ролям: {', '.join(roles)}")
         return user
 
     return dep
@@ -101,7 +101,7 @@ class LoginLimiter:
         while q and q[0] < cutoff:
             q.popleft()
         if len(q) >= settings.login_max_attempts:
-            raise HTTPException(429, "Too many login attempts, try again later")
+            raise HTTPException(429, "Слишком много попыток входа, попробуйте позже")
 
     def fail(self, key: str) -> None:
         self.attempts[key].append(time.time())

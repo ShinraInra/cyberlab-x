@@ -26,7 +26,7 @@ async def guarded(coro):
     except (ActionError, GatewayBlocked) as exc:
         raise HTTPException(400, str(exc))
     except (OSError, asyncio.TimeoutError, httpx.HTTPError) as exc:
-        raise HTTPException(502, f"lab connection error: {type(exc).__name__} {exc}")
+        raise HTTPException(502, f"ошибка связи с лабораторией: {type(exc).__name__} {exc}")
 
 
 @router.post("/discover")
@@ -81,7 +81,7 @@ async def findings(user: User = Depends(RED_READ), db: AsyncSession = Depends(ge
 @router.post("/findings")
 async def submit(body: FindingIn, user: User = Depends(RED)):
     if body.category not in CATEGORIES:
-        raise HTTPException(400, f"category must be one of {CATEGORIES}")
+        raise HTTPException(400, f"категория должна быть одной из {CATEGORIES}")
     return await guarded(engine.submit_finding(user, body.node, body.category, body.evidence))
 
 
@@ -93,7 +93,7 @@ async def zap_status(user: User = Depends(RED_READ)):
 @router.post("/zap/scan")
 async def zap_scan(user: User = Depends(RED)):
     if not zap.enabled():
-        raise HTTPException(400, "OWASP ZAP is not configured (compose profile 'zap')")
+        raise HTTPException(400, "OWASP ZAP не настроен (профиль compose 'zap')")
     res = await guarded(zap.start_scan())
     await engine.emit("red", "zap", "OWASP ZAP spider + active scan started against web-01", visibility="red",
                       node="web-01", actor=user)
@@ -103,5 +103,5 @@ async def zap_scan(user: User = Depends(RED)):
 @router.get("/zap/scan/{scan_id}")
 async def zap_progress(scan_id: str, user: User = Depends(RED_READ)):
     if not scan_id.isdigit():
-        raise HTTPException(400, "bad scan id")
+        raise HTTPException(400, "неверный номер сканирования")
     return await guarded(zap.progress(scan_id))

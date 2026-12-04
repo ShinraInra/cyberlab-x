@@ -133,11 +133,11 @@ class AdminUserIn(BaseModel):
     username: str = Field(min_length=3, max_length=40, pattern=r"^[a-zA-Z0-9_.-]+$")
     password: str = Field(min_length=10, max_length=128)
     display_name: str = Field(min_length=1, max_length=60)
-    role: str = Field(pattern=r"^(red|blue|admin)$")
+    role: str = Field(pattern=r"^(red|blue|admin|teacher)$")
 
 
 class AdminUserPatch(BaseModel):
-    role: str | None = Field(None, pattern=r"^(red|blue|admin)$")
+    role: str | None = Field(None, pattern=r"^(red|blue|admin|teacher)$")
     is_active: bool | None = None
     password: str | None = Field(None, min_length=10, max_length=128)
     display_name: str | None = Field(None, max_length=60)

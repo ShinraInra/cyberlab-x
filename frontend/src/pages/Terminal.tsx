@@ -9,7 +9,7 @@ interface Line { kind: "in" | "out" | "err"; text: string }
 export default function Terminal() {
   const { user } = useLab();
   const prompt = `${user?.username}@cyberlab:${user?.role === "red" ? "operator" : user?.role === "blue" ? "soc" : "admin"}$`;
-  const [lines, setLines] = useState<Line[]>([{ kind: "out", text: "CYBERLAB X restricted operator console. No OS shell — commands are lab actions.\nType 'help' to list commands for your role." }]);
+  const [lines, setLines] = useState<Line[]>([{ kind: "out", text: "Консоль CYBERLAB X с ограниченным набором команд. Это не оболочка ОС — команды выполняют действия в лаборатории.\nВведите help, чтобы увидеть команды для вашей роли." }]);
   const [input, setInput] = useState("");
   const [hist, setHist] = useState<string[]>([]);
   const [hi, setHi] = useState(-1);
@@ -36,8 +36,8 @@ export default function Terminal() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Browser Terminal" subtitle="A command line for lab operations. Commands are parsed by the server and mapped to whitelisted, target-restricted lab actions — nothing is executed on any operating system."
-        icon={<SquareTerminal className="h-5 w-5" />} right={<Badge tone="green">sandboxed interpreter</Badge>} />
+      <PageHeader title="Терминал" subtitle="Командная строка для действий в лаборатории. Сервер разбирает команды и превращает их в разрешённые действия только по целям лаборатории — в операционной системе ничего не выполняется."
+        icon={<SquareTerminal className="h-5 w-5" />} right={<Badge tone="green">безопасный интерпретатор</Badge>} />
       <Panel bodyClass="p-0">
         <div className="flex items-center gap-1.5 border-b border-ink-700 px-4 py-2.5"><i className="h-3 w-3 rounded-full bg-threat/80" /><i className="h-3 w-3 rounded-full bg-amber/80" /><i className="h-3 w-3 rounded-full bg-neon/80" /><span className="ml-3 font-mono text-xs text-ink-400">{prompt}</span></div>
         <div className="h-[62vh] overflow-y-auto bg-ink-950 p-4 font-mono text-[13px] leading-relaxed" onClick={() => document.getElementById("term-in")?.focus()}>
@@ -55,7 +55,7 @@ export default function Terminal() {
                 if (e.key === "ArrowUp") { e.preventDefault(); const n = Math.min(hist.length - 1, hi + 1); if (hist[n]) { setHi(n); setInput(hist[n]); } }
                 if (e.key === "ArrowDown") { e.preventDefault(); const n = hi - 1; setHi(Math.max(-1, n)); setInput(n >= 0 ? hist[n] : ""); }
               }} />
-            {busy && <span className="animate-pulse text-ink-400">running…</span>}
+            {busy && <span className="animate-pulse text-ink-400">выполняется…</span>}
           </div>
         </div>
       </Panel>

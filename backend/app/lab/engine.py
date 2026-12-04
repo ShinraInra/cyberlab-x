@@ -39,6 +39,10 @@ class ActionError(Exception):
     """User-facing error for a refused lab action."""
 
 
+DIFF_RU = {"easy": "лёгкая", "normal": "средняя", "hard": "сложная"}
+FINDING_RU = {"accepted": "принята", "duplicate": "повтор", "rejected": "отклонена"}
+
+
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -165,7 +169,7 @@ class LabEngine:
                 changed = {n: h["online"] for n, h in health.items() if prev_online.get(n) != h["online"]}
                 if changed and prev_online:
                     for n, online in changed.items():
-                        await self.emit("system", "node_status", f"{n} is {'ONLINE' if online else 'OFFLINE'}",
+                        await self.emit("system", "node_status", f"{n} {'в сети' if online else 'НЕ В СЕТИ'}",
                                         node=n, severity="info" if online else "high")
                 prev_online = {n: h["online"] for n, h in health.items()}
                 await hub.broadcast({"type": "health", "nodes": self.node_health})
@@ -179,7 +183,7 @@ class LabEngine:
             try:
                 if self.state.get("round_id") and self.state.get("ends_at"):
                     if datetime.fromisoformat(self.state["ends_at"]) <= utcnow():
-                        await self.end_round("time is up")
+                        await self.end_round("время вышло")
             except Exception:
                 log.exception("timer loop error")
 
@@ -245,7 +249,7 @@ class LabEngine:
         for team, title, pts, res in done:
             if res == "done":
                 await self.add_score(team, pts, f"Mission complete: {title}")
-            await self.emit(team, "mission", f"Mission {'COMPLETED' if res == 'done' else 'FAILED'}: {title}",
+            await self.emit(team, "mission", f"Миссия {'ВЫПОЛНЕНА' if res == 'done' else 'ПРОВАЛЕНА'}: {title}",
                             visibility=team, severity="info")
         if done:
             await hub.broadcast({"type": "missions_changed"})
@@ -255,11 +259,11 @@ class LabEngine:
                           red_id: int | None = None, blue_id: int | None = None, session_id: str | None = None,
                           ai: dict | None = None, keys: list[str] | None = None) -> int:
         if difficulty not in DIFF_MULT:
-            raise ActionError("difficulty must be easy, normal or hard")
+            raise ActionError("сложность должна быть easy, normal или hard")
         minutes = max(5, min(int(minutes), 180))
         async with self.lock:
             if self.state.get("round_id"):
-                raise ActionError("A round is already running")
+                raise ActionError("Игра уже идёт")
             rng = random.Random()
             keys = keys or pick_scenario(difficulty, rng)
             async with SessionLocal() as db:
@@ -295,7 +299,7 @@ class LabEngine:
             self.detector.reset()
             self.last_alert.clear()
         await self.push_configs()
-        await self.emit("system", "round", f"Round #{rid} started ({difficulty}, {minutes} min) by {user.display_name}",
+        await self.emit("system", "round", f"Игра #{rid} началась ({DIFF_RU.get(difficulty, difficulty)}, {minutes} мин), запустил {user.display_name}",
                         severity="info", actor=user)
         await hub.broadcast({"type": "round", "action": "started", "round_id": rid})
         return rid
@@ -327,7 +331,7 @@ class LabEngine:
             except Exception:
                 log.exception("round end hook failed")
         await self.push_configs()
-        await self.emit("system", "round", f"Round #{rid} finished ({reason}). Winner: {winner.upper()}",
+        await self.emit("system", "round", f"Игра #{rid} окончена ({reason}). Победитель: {'ничья' if winner == 'draw' else winner.upper()}",
                         severity="info", actor=user)
         await hub.broadcast({"type": "round", "action": "finished", "round_id": rid, "winner": winner})
         return {"round_id": rid, "winner": winner}
@@ -359,7 +363,7 @@ class LabEngine:
     async def maybe_finish(self) -> None:
         vulns = self.state.get("vulns", {})
         if vulns and all(v["captured"] or v["remediated"] for v in vulns.values()):
-            await self.end_round("all vulnerabilities resolved")
+            await self.end_round("все уязвимости закрыты или взломаны")
 
     # =================================================================== telemetry ingest + detection
     async def ingest_lab_events(self, events: list[dict]) -> int:
@@ -418,7 +422,7 @@ class LabEngine:
     async def red_discover(self, user: User) -> list[dict]:
         hosts = await self.gateway.discover("red")
         self._stat("discover")
-        await self.emit("red", "discovery", f"Network discovery: {len(hosts)} live hosts in 10.66.0.0/24",
+        await self.emit("red", "discovery", f"Обнаружение узлов: найдено {len(hosts)} в 10.66.0.0/24",
                         visibility="red", actor=user, data={"hosts": hosts})
         await self.save_state()
         await self.check_missions()
@@ -439,7 +443,7 @@ class LabEngine:
                 if node == "db-01" and p["port"] == 5432:
                     self._observe("db-exposed")
         open_ports = [f"{p['port']}/{p['service']}" for p in result.get("ports", []) if p["state"] == "open"]
-        await self.emit("red", "scan", f"Service scan {node}: {', '.join(open_ports) or 'no open ports'}",
+        await self.emit("red", "scan", f"Сканирование {node}: {', '.join(open_ports) or 'открытых портов нет'}",
                         visibility="red", node=node, actor=user, data={"engine": result.get("engine")})
         await self.save_state()
         await self.check_missions()
@@ -455,7 +459,7 @@ class LabEngine:
                 self._observe("web-xss")
                 res["note"] = "Payload reflected without encoding - XSS verified by the lab (proof recorded)."
         await self.emit("red", "web_test", f"HTTP GET {res.get('url', path)} -> {res['status']}"
-                        + (" [WAF BLOCK]" if res.get("waf_blocked") else ""), visibility="red", node=node, actor=user)
+                        + (" [ЗАБЛОКИРОВАНО WAF]" if res.get("waf_blocked") else ""), visibility="red", node=node, actor=user)
         await self.save_state()
         return res
 
@@ -468,9 +472,9 @@ class LabEngine:
             if "230" in out:
                 self._observe("test-ftp-anon")
         else:
-            raise ActionError("login testing is available for db-01 (db) and test-01 (ftp) only")
+            raise ActionError("проверка входа доступна только для db-01 (db) и test-01 (ftp)")
         ok = "AUTH OK" in out or "230 Login successful" in out
-        await self.emit("red", "auth_test", f"Credential test {service}://{username}@{node} -> {'SUCCESS' if ok else 'fail'}",
+        await self.emit("red", "auth_test", f"Проверка пароля {service}://{username}@{node} -> {'УСПЕХ' if ok else 'неудача'}",
                         visibility="red", node=node, actor=user)
         await self.save_state()
         return {"success": ok, "transcript": out}
@@ -490,41 +494,41 @@ class LabEngine:
                 checks.append({"check": title, "target": f"{n}:{port}{path}", "status": None, "result": f"error: {exc}"})
 
         if node == "web-01":
-            for path, title in (("/robots.txt", "robots.txt disclosure"), ("/.env", "Exposed dotenv file"),
-                                ("/.git/config", "Exposed git metadata"), ("/backup/", "Browsable backup directory")):
+            for path, title in (("/robots.txt", "robots.txt раскрывает пути"), ("/.env", "Открытый файл .env"),
+                                ("/.git/config", "Открытые метаданные git"), ("/backup/", "Открытый каталог бэкапов")):
                 await http_check(node, 80, path, title)
             try:
                 r = await self.gateway.http(node, 80, "GET", "/greet", {"name": "test"}, "red")
                 csp = "content-security-policy" in {k.lower() for k in r["headers"]}
-                checks.append({"check": "Content-Security-Policy header", "target": "web-01:80/greet",
+                checks.append({"check": "Заголовок Content-Security-Policy", "target": "web-01:80/greet",
                                "status": r["status"], "result": "ok" if csp else "MISSING"})
-                checks.append({"check": "Server version disclosure", "target": "web-01:80", "status": r["status"],
+                checks.append({"check": "Раскрытие версии сервера", "target": "web-01:80", "status": r["status"],
                                "result": r["headers"].get("server", "")})
             except (GatewayBlocked, httpx.HTTPError) as exc:
-                checks.append({"check": "HTTP headers", "target": "web-01:80", "result": f"error: {exc}"})
+                checks.append({"check": "Заголовки HTTP", "target": "web-01:80", "result": f"error: {exc}"})
         elif node == "test-01":
-            await http_check(node, 8080, "/files", "Directory listing with permissions")
+            await http_check(node, 8080, "/files", "Список файлов с правами доступа")
             try:
                 out = await self.gateway.tcp_exchange("test-01", 21, ["USER anonymous", "PASS guest@", "QUIT"])
                 anon = "230" in out
                 if anon:
                     self._observe("test-ftp-anon")
-                checks.append({"check": "Anonymous FTP", "target": "test-01:21", "result": "ALLOWED" if anon else "denied",
+                checks.append({"check": "Анонимный FTP", "target": "test-01:21", "result": "ALLOWED" if anon else "denied",
                                "snippet": out[:160]})
             except (GatewayBlocked, OSError, asyncio.TimeoutError) as exc:
-                checks.append({"check": "Anonymous FTP", "target": "test-01:21", "result": f"error: {exc}"})
+                checks.append({"check": "Анонимный FTP", "target": "test-01:21", "result": f"error: {exc}"})
         elif node == "db-01":
             try:
                 out = await self.gateway.tcp_exchange("db-01", 5432, ["QUIT"])
-                checks.append({"check": "Database reachable from operator network", "target": "db-01:5432",
+                checks.append({"check": "База данных доступна из сети операторов", "target": "db-01:5432",
                                "result": "EXPOSED", "snippet": out[:160]})
                 self._observe("db-exposed")
             except (GatewayBlocked, OSError, asyncio.TimeoutError) as exc:
-                checks.append({"check": "Database reachable from operator network", "target": "db-01:5432",
-                               "result": f"not reachable ({exc})"})
+                checks.append({"check": "База данных доступна из сети операторов", "target": "db-01:5432",
+                               "result": f"недоступна ({exc})"})
         else:
-            checks.append({"check": "No automated checks for this host", "target": node, "result": "n/a"})
-        await self.emit("red", "config_analysis", f"Configuration analysis of {node} ({len(checks)} checks)",
+            checks.append({"check": "Для этого узла нет автоматических проверок", "target": node, "result": "n/a"})
+        await self.emit("red", "config_analysis", f"Анализ конфигурации {node} (проверок: {len(checks)})",
                         visibility="red", node=node, actor=user)
         await self.save_state()
         return checks
@@ -532,11 +536,11 @@ class LabEngine:
     async def submit_finding(self, user: User, node: str, category: str, evidence: str) -> dict:
         rid = self.state.get("round_id")
         if not rid:
-            raise ActionError("No round is running - start a round to score findings")
+            raise ActionError("Игра не идёт — начните игру, чтобы получать очки за находки")
         evidence = evidence.strip()[:4000]
         candidates = [(k, v) for k, v in self.state["vulns"].items()
                       if CATALOG[k]["node"] == node and CATALOG[k]["category"] == category]
-        status, points, message, vuln_key = "rejected", 0, "No matching vulnerability verified.", None
+        status, points, message, vuln_key = "rejected", 0, "Подходящая уязвимость не подтверждена.", None
         async with self.lock:
             for k, v in candidates:
                 spec = CATALOG[k]
@@ -545,19 +549,19 @@ class LabEngine:
                     continue
                 vuln_key = k
                 if v["captured"]:
-                    status, message = "duplicate", "Already captured."
+                    status, message = "duplicate", "Уже захвачено."
                 elif v["remediated"]:
-                    status, message = "rejected", "Too late - Blue Team already remediated this issue."
+                    status, message = "rejected", "Поздно — Blue Team уже исправила эту проблему."
                 else:
                     v["captured"] = True
                     status = "accepted"
                     points = int(SEV_POINTS[spec["severity"]] * DIFF_MULT[self.state["difficulty"]])
-                    message = f"Verified: {spec['title']}"
+                    message = f"Подтверждено: {spec['title']}"
                     self._stat("findings_ok")
                 break
             else:
                 if candidates and any(CATALOG[k]["evidence"] == "proof" for k, _ in candidates):
-                    message = "The lab has not observed a successful verification of this issue by your tools yet."
+                    message = "Лаборатория ещё не зафиксировала, что ваш инструмент успешно проверил эту проблему."
             async with SessionLocal() as db:
                 f = Finding(round_id=rid, user_id=user.id, node=node, category=category, evidence=evidence,
                             status=status, points=points, message=message,
@@ -570,15 +574,15 @@ class LabEngine:
                 fid = f.id
         if status == "accepted":
             await self.add_score("red", points, f"Finding: {CATALOG[vuln_key]['title']}", user)
-            await self.emit("red", "finding", f"Finding accepted: {CATALOG[vuln_key]['title']} (+{points})",
+            await self.emit("red", "finding", f"Находка принята: {CATALOG[vuln_key]['title']} (+{points})",
                             visibility="red", node=node, severity=CATALOG[vuln_key]["severity"], actor=user)
-            await self.emit("system", "compromise", f"{node} COMPROMISED: {category} issue exploited by Red Team",
+            await self.emit("system", "compromise", f"{node} ВЗЛОМАН: Red Team использовала уязвимость ({category})",
                             node=node, severity="critical")
             await self.state_changed("compromise", node, push=False)
             await self.check_missions()
             await self.maybe_finish()
         else:
-            await self.emit("red", "finding", f"Finding {status}: {category} on {node}", visibility="red", node=node,
+            await self.emit("red", "finding", f"Находка {FINDING_RU.get(status, status)}: {category} на {node}", visibility="red", node=node,
                             actor=user)
         return {"id": fid, "status": status, "points": points, "message": message}
 
@@ -586,13 +590,13 @@ class LabEngine:
     async def audit_node(self, user: User, node: str) -> dict:
         """Host-based audit through the node agent: reveals one unidentified issue per run (cooldown)."""
         if node not in ("web-01", "db-01", "test-01", "hp-01"):
-            raise ActionError("Audits are available for web-01, db-01, test-01 and hp-01")
+            raise ActionError("Аудит доступен для web-01, db-01, test-01 и hp-01")
         cd = self.state.setdefault("audit_cooldown", {}).get(node, 0)
         if cd > time.time():
-            raise ActionError(f"Audit agent on {node} is busy - retry in {int(cd - time.time())}s")
+            raise ActionError(f"Агент аудита на {node} занят — повторите через {int(cd - time.time())} с")
         health = self.node_health.get(node, {})
         if not health.get("online"):
-            raise ActionError(f"{node} agent is offline")
+            raise ActionError(f"агент на {node} не в сети")
         self.state["audit_cooldown"][node] = time.time() + 25
         audited = set(self.state.setdefault("stats", {}).get("audited", []))
         audited.add(node)
@@ -606,7 +610,7 @@ class LabEngine:
         if unknown:
             revealed = random.choice(unknown)
             await self._blue_identify(revealed, user, "host audit")
-        await self.emit("blue", "audit", f"Host audit of {node}: " + (f"issue identified" if revealed else "no new issues"),
+        await self.emit("blue", "audit", f"Аудит {node}: " + ("найдена проблема" if revealed else "новых проблем нет"),
                         visibility="blue", node=node, actor=user)
         await self.save_state()
         await self.check_missions()
@@ -620,7 +624,7 @@ class LabEngine:
             return False
         v["blue_found"] = True
         await self.add_score("blue", 40, f"Identified: {CATALOG[key]['title']}", user)
-        await self.emit("blue", "identify", f"Issue identified via {how}: {CATALOG[key]['title']}", visibility="blue",
+        await self.emit("blue", "identify", f"Проблема найдена ({how}): {CATALOG[key]['title']}", visibility="blue",
                         node=CATALOG[key]["node"], severity=CATALOG[key]["severity"], actor=user,
                         data={"key": key, "how": how})
         return True
@@ -634,15 +638,15 @@ class LabEngine:
     async def remediate(self, user: User, action: str) -> dict:
         key = REMEDIATIONS.get(action)
         if not key:
-            raise ActionError(f"unknown remediation action '{action}'")
+            raise ActionError(f"неизвестное исправление '{action}'")
         if not self.state.get("round_id"):
-            raise ActionError("No round is running")
+            raise ActionError("Игра не идёт")
         async with self.lock:
             v = self.state["vulns"].get(key)
             if not v or not v["blue_found"]:
-                raise ActionError("This issue has not been identified on your infrastructure. Audit or investigate first.")
+                raise ActionError("Эта проблема ещё не обнаружена в вашей инфраструктуре. Сначала проведите аудит или расследование.")
             if v["remediated"]:
-                raise ActionError("Already remediated")
+                raise ActionError("Уже исправлено")
             v["remediated"] = True
             if key == "db-exposed":
                 self._add_fw_rule("db-01", 5432, user, auto=True)
@@ -655,9 +659,9 @@ class LabEngine:
             await db.commit()
         await self.state_changed("remediation", spec["node"])
         await self.add_score("blue", pts, f"Remediated: {spec['title']}", user)
-        await self.emit("blue", "remediation", f"Remediation '{action}' applied on {spec['node']} (+{pts})",
+        await self.emit("blue", "remediation", f"Исправление «{action}» применено на {spec['node']} (+{pts})",
                         visibility="blue", node=spec["node"], actor=user, severity="info")
-        await self.emit("system", "config_change", f"Configuration change deployed on {spec['node']}", node=spec["node"])
+        await self.emit("system", "config_change", f"Изменена конфигурация {spec['node']}", node=spec["node"])
         await self.check_missions()
         await self.maybe_finish()
         return {"ok": True, "points": pts, "vuln": self._blue_vuln_view(key)}
@@ -672,20 +676,20 @@ class LabEngine:
     async def firewall_add(self, user: User, node: str, port: int) -> dict:
         self.gateway.check_node(node)
         if NODES[node].get("virtual"):
-            raise ActionError("cannot filter traffic to the gateway itself")
+            raise ActionError("нельзя фильтровать трафик к самому шлюзу")
         if port != 0 and port not in NODES[node]["ports"]:
-            raise ActionError(f"{node} does not expose port {port}")
+            raise ActionError(f"на {node} нет порта {port}")
         if f"{node}:{port}" in CRITICAL_SERVICES or (port == 0 and node in ("web-01", "db-01")):
-            raise ActionError(f"{node}:{port or 'ALL'} carries business traffic - blocking it would cause an outage "
-                              "(SLA violation). Fix the root cause instead.")
+            raise ActionError(f"{node}:{port or 'все порты'} обслуживает бизнес-трафик — блокировка вызовет сбой "
+                              "(нарушение SLA). Устраните причину уязвимости.")
         async with self.lock:
             if any(r["node"] == node and r["port"] == port for r in self.state.get("firewall", [])):
-                raise ActionError("rule already exists")
+                raise ActionError("такое правило уже есть")
             rule = self._add_fw_rule(node, port, user)
         await self.state_changed("firewall", node, push=False)
-        await self.emit("blue", "firewall", f"Firewall: block operator-net -> {node}:{port or 'ALL'}",
+        await self.emit("blue", "firewall", f"Межсетевой экран: запрет operator-net -> {node}:{port or 'все порты'}",
                         visibility="blue", node=node, actor=user)
-        await self.emit("system", "config_change", f"Firewall policy updated for {node}", node=node)
+        await self.emit("system", "config_change", f"Обновлена политика межсетевого экрана для {node}", node=node)
         return rule
 
     async def firewall_remove(self, user: User, rule_id: int) -> None:
@@ -693,20 +697,20 @@ class LabEngine:
             rules = self.state.get("firewall", [])
             rule = next((r for r in rules if r["id"] == rule_id), None)
             if not rule:
-                raise ActionError("rule not found")
+                raise ActionError("правило не найдено")
             if rule.get("auto"):
-                raise ActionError("this rule is part of a remediation and cannot be removed")
+                raise ActionError("это правило — часть исправления, его нельзя удалить")
             rules.remove(rule)
         await self.state_changed("firewall", rule["node"], push=False)
-        await self.emit("blue", "firewall", f"Firewall rule #{rule_id} removed", visibility="blue", actor=user)
+        await self.emit("blue", "firewall", f"Правило межсетевого экрана #{rule_id} удалено", visibility="blue", actor=user)
 
     async def set_service(self, user: User, node: str, port: int, enabled: bool) -> dict:
         self.gateway.check_node(node)
         sid = f"{node}:{port}"
         if port not in NODES[node]["ports"] or node in ("mon-01", "hp-01"):
-            raise ActionError("unknown or unmanaged service")
+            raise ActionError("неизвестная или неуправляемая служба")
         if sid in CRITICAL_SERVICES and not enabled:
-            raise ActionError(f"{sid} is business critical and cannot be stopped")
+            raise ActionError(f"{sid} критична для бизнеса, её нельзя остановить")
         async with self.lock:
             off = set(self.state.get("services_off", []))
             off.discard(sid) if enabled else off.add(sid)
@@ -718,44 +722,44 @@ class LabEngine:
             fixed = await self.remediate(user, CATALOG[key]["remediation"])
         else:
             await self.state_changed("service", node)
-        await self.emit("blue", "service", f"Service {sid} {'started' if enabled else 'stopped'}", visibility="blue",
+        await self.emit("blue", "service", f"Служба {sid} {'запущена' if enabled else 'остановлена'}", visibility="blue",
                         node=node, actor=user)
-        await self.emit("system", "config_change", f"Service state changed on {node}", node=node)
+        await self.emit("system", "config_change", f"Изменено состояние служб на {node}", node=node)
         return {"ok": True, "remediation": fixed}
 
     async def set_rule(self, user: User, rule: str, enabled: bool) -> None:
         if rule not in RULES:
-            raise ActionError("unknown rule")
+            raise ActionError("неизвестное правило")
         if RULES[rule].get("locked") and not enabled:
-            raise ActionError("this rule cannot be disabled")
+            raise ActionError("это правило нельзя отключить")
         self.state.setdefault("rules", {})[rule] = enabled
         await self.state_changed("rules", push=False)
-        await self.emit("blue", "detection_rule", f"Detection rule '{rule}' {'enabled' if enabled else 'disabled'}",
+        await self.emit("blue", "detection_rule", f"Правило обнаружения «{RULES[rule]['title']}» {'включено' if enabled else 'выключено'}",
                         visibility="blue", actor=user)
         await self.check_missions()
 
     async def set_waf(self, user: User, enabled: bool) -> None:
         self.state["waf"] = enabled
         await self.state_changed("waf", "web-01", push=False)
-        await self.emit("blue", "waf", f"WAF {'ENABLED' if enabled else 'disabled'} in front of web-01",
+        await self.emit("blue", "waf", f"WAF перед web-01 {'ВКЛЮЧЁН' if enabled else 'выключен'}",
                         visibility="blue", node="web-01", actor=user)
-        await self.emit("system", "config_change", "Web application firewall policy changed", node="fw-01")
+        await self.emit("system", "config_change", "Изменена политика WAF", node="fw-01")
         await self.check_missions()
 
     async def block_attacker(self, user: User, alert_id: int) -> dict:
         if self.state.get("block_cooldown_until", 0) > time.time():
-            raise ActionError(f"containment available again in {int(self.state['block_cooldown_until'] - time.time())}s")
+            raise ActionError(f"блокировка снова доступна через {int(self.state['block_cooldown_until'] - time.time())} с")
         async with SessionLocal() as db:
             al = await db.get(Alert, alert_id)
             if not al or al.round_id != self.state.get("round_id"):
-                raise ActionError("a current-round alert is required as justification for containment")
+                raise ActionError("для блокировки нужен алерт текущей игры как обоснование")
         self.state["attacker_blocked_until"] = time.time() + 45
         self.state["block_cooldown_until"] = time.time() + 240
         self._stat("blocks")
         await self.state_changed("containment", push=False)
-        await self.emit("blue", "containment", f"Attacker source blocked for 45s (justification: alert #{alert_id})",
+        await self.emit("blue", "containment", f"Источник атаки заблокирован на 45 с (основание: алерт #{alert_id})",
                         visibility="blue", actor=user, severity="high")
-        await self.emit("system", "containment", "Operator network traffic is being dropped by fw-01 (45s)",
+        await self.emit("system", "containment", "fw-01 блокирует трафик из сети операторов (45 с)",
                         node="fw-01", severity="high")
         return {"blocked_until": self.state["attacker_blocked_until"]}
 
@@ -763,7 +767,7 @@ class LabEngine:
         async with SessionLocal() as db:
             al = await db.get(Alert, alert_id)
             if not al:
-                raise ActionError("alert not found")
+                raise ActionError("алерт не найден")
             first = al.status == "new"
             al.status = status
             al.acked_by, al.acked_at = user.id, utcnow()

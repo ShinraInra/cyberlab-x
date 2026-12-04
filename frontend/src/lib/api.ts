@@ -23,7 +23,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     res = await fetch(path, { method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"), headers,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
   } catch {
-    throw new ApiError(0, "Server unreachable — check that the CYBERLAB X server is running and on the same network.");
+    throw new ApiError(0, "Сервер недоступен — проверьте, что сервер CYBERLAB X запущен и вы в той же сети.");
   }
   if (res.status === 401 && token) onUnauthorized();
   const ct = res.headers.get("content-type") ?? "";
@@ -32,7 +32,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     let msg = `HTTP ${res.status}`;
     if (data && typeof data === "object" && "detail" in data) {
       const d = (data as any).detail;
-      msg = typeof d === "string" ? d : Array.isArray(d) ? d.map((x: any) => `${x.loc?.slice(-1)[0] ?? ""}: ${x.msg}`).join("; ") : msg;
+      msg = typeof d === "string" ? d : Array.isArray(d) ? d.map((x: any) => `${FIELD_RU[x.loc?.slice(-1)[0]] ?? x.loc?.slice(-1)[0] ?? ""}: ${validationRu(x)}`).join("; ") : msg;
     }
     throw new ApiError(res.status, msg);
   }
@@ -48,4 +48,23 @@ export async function download(path: string, filename: string) {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+const FIELD_RU: Record<string, string> = {
+  username: "логин", password: "пароль", display_name: "имя", new_password: "новый пароль", old_password: "текущий пароль",
+  role: "роль", title: "название", name: "название", code: "код", flag: "флаг", evidence: "доказательство", path: "путь",
+  minutes: "длительность", difficulty: "сложность", question: "вопрос", text: "текст", notes: "заметки",
+};
+function validationRu(x: { type?: string; msg?: string; ctx?: Record<string, unknown> }): string {
+  const c = x.ctx ?? {};
+  switch (x.type) {
+    case "string_pattern_mismatch": return "недопустимые символы или формат";
+    case "string_too_short": return `слишком коротко (минимум ${c.min_length} симв.)`;
+    case "string_too_long": return `слишком длинно (максимум ${c.max_length} симв.)`;
+    case "missing": return "обязательное поле";
+    case "greater_than_equal": return `должно быть не меньше ${c.ge}`;
+    case "less_than_equal": return `должно быть не больше ${c.le}`;
+    case "int_parsing": return "нужно целое число";
+    default: return x.msg ?? "неверное значение";
+  }
 }

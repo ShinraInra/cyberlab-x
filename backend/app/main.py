@@ -21,7 +21,7 @@ from .hub import Client, hub
 from .lab.engine import engine, iso
 from .models import ChatMessage
 from .game.ai_opponent import ai_controller
-from .routers import admin, auth, blue, game, lab, red
+from .routers import admin, auth, blue, game, lab, progress, red, teacher, tournaments
 from .routers.lab import chat_dict
 from .security import audit, user_from_token
 from .seed import seed_users
@@ -37,7 +37,7 @@ async def lifespan(app: FastAPI):
     await init_db()
     await seed_users()
     await engine.startup()
-    engine.end_hooks += [ai_controller.on_round_end, game.on_round_end]
+    engine.end_hooks += [ai_controller.on_round_end, game.on_round_end, tournaments.on_round_end]
     await ai_controller.start_for_round()  # resume the AI opponent of a game that was running before a restart
     log.info("CYBERLAB X backend ready (lab mode: %s)", settings.lab_mode)
     yield
@@ -85,7 +85,8 @@ async def unhandled(request: Request, exc: Exception):
     return JSONResponse({"detail": "Internal server error"}, status_code=500)
 
 
-for r in (auth.router, lab.router, red.router, blue.router, admin.router, game.router):
+for r in (auth.router, lab.router, red.router, blue.router, admin.router, game.router, progress.router,
+          teacher.router, tournaments.router):
     app.include_router(r)
 
 
@@ -102,11 +103,11 @@ async def lab_events(request: Request, x_lab_token: str | None = Header(None)):
     """Telemetry from the mon-01 collector. Token protected and (docker) restricted to the lab subnet.
     nginx does not proxy /api/internal, so it is unreachable from the player network."""
     if not x_lab_token or not hmac.compare_digest(x_lab_token, settings.lab_control_token):
-        raise HTTPException(401, "bad lab token")
+        raise HTTPException(401, "неверный токен лаборатории")
     if settings.lab_mode == "docker":
         src = ipaddress.ip_address(request.client.host)
         if src not in ipaddress.ip_network(LAB_SUBNET):
-            raise HTTPException(403, "lab telemetry only accepted from the lab network")
+            raise HTTPException(403, "телеметрия принимается только из сети лаборатории")
     payload = await request.json()
     n = await engine.ingest_lab_events(payload.get("events", []))
     return {"ok": True, "stored": n}

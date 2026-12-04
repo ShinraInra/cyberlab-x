@@ -180,3 +180,16 @@ def build_node_configs(state: dict) -> dict[str, dict]:
 
 CRITICAL_SERVICES = {"web-01:80", "db-01:5432"}  # business services Blue may not stop
 SERVICE_FIXES = {"test-01:21": "test-ftp-anon", "test-01:8080": "test-perms", "web-01:22": "web-ssh-old"}
+
+
+def _apply_russian_texts() -> None:
+    """Player-facing texts (title, hints, fix) come from the Russian knowledge base; the English originals above
+    stay as developer documentation of each scenario."""
+    from ..game.kb import VULN_KB
+    for key, spec in CATALOG.items():
+        kb = VULN_KB.get(key)
+        if kb:
+            spec.update(title=kb["name"], red_hint=kb["red_hint"], blue_hint=kb["blue_hint"], fix="; ".join(kb["fix"]))
+
+
+_apply_russian_texts()

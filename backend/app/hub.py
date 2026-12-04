@@ -77,6 +77,15 @@ class Hub:
                 targets.append(c)
         await asyncio.gather(*(self.send(c, message) for c in targets))
 
+    async def send_user(self, user_id: int, message: dict) -> None:
+        """Deliver a private message to every open connection of one user."""
+        await asyncio.gather(*(self.send(c, message) for c in list(self.clients) if c.user_id == user_id))
+
+    def set_role(self, user_id: int, role: str) -> None:
+        for c in self.clients:
+            if c.user_id == user_id:
+                c.role = role
+
     async def broadcast_presence(self) -> None:
         await self.broadcast({"type": "presence", "players": self.presence()})
 

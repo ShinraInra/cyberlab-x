@@ -26,7 +26,7 @@ async def login(body: LoginIn, request: Request, db: AsyncSession = Depends(get_
             or not verify_password(body.password, user.password_hash):
         login_limiter.fail(key)
         await audit(None, "auth.login", request, success=False, username=body.username)
-        raise HTTPException(401, "Invalid username or password")
+        raise HTTPException(401, "Неверный логин или пароль")
     login_limiter.reset(key)
     await audit(user, "auth.login", request)
     return {"token": create_token(user), "user": user_dict(user)}
@@ -35,12 +35,12 @@ async def login(body: LoginIn, request: Request, db: AsyncSession = Depends(get_
 @router.post("/register")
 async def register(body: RegisterIn, request: Request, db: AsyncSession = Depends(get_db)):
     if not settings.allow_registration:
-        raise HTTPException(403, "Registration is disabled by the administrator")
+        raise HTTPException(403, "Регистрация отключена администратором")
     validate_password_strength(body.password)
     if body.username.lower().startswith("ai_"):
         raise HTTPException(400, "Имена, начинающиеся с ai_, зарезервированы для ИИ-противников")
     if (await db.execute(select(User).where(User.username == body.username))).scalar_one_or_none():
-        raise HTTPException(409, "Username already taken")
+        raise HTTPException(409, "Такой логин уже занят")
     user = User(username=body.username, display_name=body.display_name, role=body.role,
                 password_hash=hash_password(body.password))
     db.add(user)
@@ -67,7 +67,7 @@ async def logout(request: Request, user: User = Depends(current_user), db: Async
 async def change_password(body: PasswordIn, request: Request, user: User = Depends(current_user),
                           db: AsyncSession = Depends(get_db)):
     if not verify_password(body.old_password, user.password_hash):
-        raise HTTPException(400, "Current password is wrong")
+        raise HTTPException(400, "Текущий пароль неверен")
     validate_password_strength(body.new_password)
     u = await db.get(User, user.id)
     u.password_hash = hash_password(body.new_password)
@@ -81,12 +81,12 @@ async def change_password(body: PasswordIn, request: Request, user: User = Depen
 async def choose_role(body: RoleIn, request: Request, user: User = Depends(current_user),
                       db: AsyncSession = Depends(get_db)):
     if user.role == "admin":
-        raise HTTPException(400, "Administrators do not play a team role")
+        raise HTTPException(400, "Администраторы не играют за команду")
     if engine.state.get("round_id"):
-        raise HTTPException(409, "Roles can only be changed between rounds")
+        raise HTTPException(409, "Команду можно сменить только между играми")
     taken = [p for p in hub.presence() if p["role"] == body.role and p["user_id"] != user.id]
     if taken:
-        raise HTTPException(409, f"{taken[0]['display_name']} is already online as {body.role.upper()} team")
+        raise HTTPException(409, f"{taken[0]['display_name']} уже в сети за команду {body.role.upper()}")
     u = await db.get(User, user.id)
     u.role = body.role
     u.token_version += 1

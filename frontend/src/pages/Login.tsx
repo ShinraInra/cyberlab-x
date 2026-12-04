@@ -45,30 +45,30 @@ export default function Login() {
             <div className="font-mono text-2xl font-bold tracking-[0.25em] text-white">CYBERLAB<span className="text-neon"> X</span></div>
           </div>
           <div>
-            <h2 className="text-3xl font-semibold leading-tight text-white">Two operators.<br />One isolated cyber range.</h2>
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-ink-300">Red Team probes a live training network for planted weaknesses. Blue Team watches real telemetry,
-              tunes detection and ships fixes. Every action changes the same infrastructure — in real time.</p>
+            <h2 className="text-3xl font-semibold leading-tight text-white">Две команды.<br />Одна изолированная учебная сеть.</h2>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-ink-300">Red Team ищет заложенные слабые места в работающей учебной сети. Blue Team следит за настоящей телеметрией,
+              настраивает обнаружение и выпускает исправления. Каждое действие меняет одну и ту же инфраструктуру — в реальном времени.</p>
             <div className="mt-8 grid grid-cols-2 gap-3">
-              <div className="rounded-xl border border-threat/30 bg-threat/5 p-4"><Swords className="h-5 w-5 text-threat" /><div className="mt-2 text-sm font-semibold text-white">Red Team</div><div className="text-xs text-ink-300">Recon · exploitation · evidence</div></div>
-              <div className="rounded-xl border border-azure/30 bg-azure/5 p-4"><ShieldHalf className="h-5 w-5 text-azure" /><div className="mt-2 text-sm font-semibold text-white">Blue Team</div><div className="text-xs text-ink-300">Monitoring · detection · remediation</div></div>
+              <div className="rounded-xl border border-threat/30 bg-threat/5 p-4"><Swords className="h-5 w-5 text-threat" /><div className="mt-2 text-sm font-semibold text-white">Red Team</div><div className="text-xs text-ink-300">Разведка · эксплуатация · доказательства</div></div>
+              <div className="rounded-xl border border-azure/30 bg-azure/5 p-4"><ShieldHalf className="h-5 w-5 text-azure" /><div className="mt-2 text-sm font-semibold text-white">Blue Team</div><div className="text-xs text-ink-300">Мониторинг · обнаружение · исправление</div></div>
             </div>
           </div>
-          <div className="font-mono text-[11px] text-ink-400">Lab targets live in 10.66.0.0/24 only · external scanning is blocked</div>
+          <div className="font-mono text-[11px] text-ink-400">Цели только в учебной сети 10.66.0.0/24 · сканирование внешних адресов запрещено</div>
         </div>
 
         <form onSubmit={submit} className="flex flex-col gap-4 p-8 sm:p-10">
           <div>
-            <div className="label">{mode === "login" ? "Operator authentication" : "New operator"}</div>
-            <h1 className="mt-1 text-2xl font-semibold text-white">{mode === "login" ? "Sign in" : "Create account"}</h1>
+            <div className="label">{mode === "login" ? "Вход в систему" : "Новый игрок"}</div>
+            <h1 className="mt-1 text-2xl font-semibold text-white">{mode === "login" ? "Вход" : "Регистрация"}</h1>
           </div>
-          <Field label="Username"><input className="input" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required /></Field>
-          {mode === "register" && <Field label="Display name"><input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>}
-          <Field label="Password" hint={mode === "register" ? "min. 10 chars, upper + lower case and a digit" : undefined}>
+          <Field label="Логин" hint={mode === "register" ? "латинские буквы, цифры, точка, дефис и подчёркивание" : undefined}><input className="input" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required /></Field>
+          {mode === "register" && <Field label="Отображаемое имя"><input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>}
+          <Field label="Пароль" hint={mode === "register" ? "не меньше 10 символов: большие и маленькие буквы и цифра" : undefined}>
             <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "login" ? "current-password" : "new-password"} required />
           </Field>
           {mode === "register" && (
             <div>
-              <span className="label mb-1.5 block">Team role</span>
+              <span className="label mb-1.5 block">Команда</span>
               <div className="grid grid-cols-2 gap-2">
                 {(["red", "blue"] as const).map((r) => (
                   <button type="button" key={r} onClick={() => setRole(r)}
@@ -76,7 +76,7 @@ export default function Login() {
                       ? r === "red" ? "border-threat/60 bg-threat/10 text-white shadow-threat" : "border-azure/60 bg-azure/10 text-white shadow-azure"
                       : "border-ink-600 text-ink-300 hover:border-ink-400")}>
                     {r === "red" ? <Swords className="mb-1 h-4 w-4 text-threat" /> : <ShieldHalf className="mb-1 h-4 w-4 text-azure" />}
-                    {r === "red" ? "Red Team · attacker" : "Blue Team · defender"}
+                    {r === "red" ? "Red Team · атака" : "Blue Team · защита"}
                   </button>
                 ))}
               </div>
@@ -85,13 +85,13 @@ export default function Login() {
           {err && <div className="rounded-lg border border-threat/40 bg-threat/10 px-3 py-2 text-sm text-threat">{err}</div>}
           <button className="btn-primary mt-1 py-2.5" disabled={busy}>
             {busy ? <Spinner /> : mode === "login" ? <KeyRound className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
-            {mode === "login" ? "Authenticate" : "Register & sign in"}
+            {mode === "login" ? "Войти" : "Зарегистрироваться и войти"}
           </button>
           <button type="button" className="text-sm text-ink-300 hover:text-neon" onClick={() => { setMode(mode === "login" ? "register" : "login"); setErr(null); }}>
-            {mode === "login" ? "No account? Register a new operator" : "Already registered? Sign in"}
+            {mode === "login" ? "Нет аккаунта? Зарегистрироваться" : "Уже есть аккаунт? Войти"}
           </button>
           {LOCAL_HOST && <div className="mt-auto rounded-lg border border-ink-700 bg-ink-950/60 p-3 font-mono text-[11px] leading-relaxed text-ink-300">
-            Demo accounts (change after first login):<br />
+            Демо-аккаунты (смените пароль после первого входа):<br />
             <span className="text-threat">red</span> / RedTeam!2026 · <span className="text-azure">blue</span> / BlueTeam!2026 · <span className="text-amber">admin</span> / Admin!2026
           </div>}
         </form>

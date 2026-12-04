@@ -44,7 +44,7 @@ async def build_report(db, rnd: Round, reason: str) -> dict:
         "score_timeline": [{"ts": _iso(s.ts), "team": s.team, "points": s.points, "reason": s.reason} for s in scores],
         "events_total": events,
         "recommendations": [f"[{v['severity'].upper()}] {v['node']}: {v['title']} -> {v['fix']}" for v in open_items]
-        or ["All scenario vulnerabilities were remediated. Keep detection rules enabled and re-audit regularly."],
+        or ["Все уязвимости сценария исправлены. Держите правила обнаружения включёнными и регулярно повторяйте аудит."],
     }
 
 

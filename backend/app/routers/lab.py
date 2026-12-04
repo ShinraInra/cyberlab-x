@@ -108,9 +108,9 @@ async def start_round(body: RoundStartIn, request: Request, user: User = Depends
 
 @router.post("/lab/round/stop")
 async def stop_round(request: Request, user: User = Depends(current_user)):
-    res = await engine.end_round(f"stopped by {user.display_name}", user)
+    res = await engine.end_round(f"остановлено: {user.display_name}", user)
     if not res:
-        raise HTTPException(409, "No round running")
+        raise HTTPException(409, "Игра не идёт")
     await audit(user, "round.stop", request, **res)
     return res
 
@@ -148,7 +148,7 @@ async def rounds(user: User = Depends(current_user), db: AsyncSession = Depends(
 async def report(round_id: int, user: User = Depends(current_user), db: AsyncSession = Depends(get_db)):
     rnd = await db.get(Round, round_id)
     if not rnd or not rnd.report:
-        raise HTTPException(404, "Report not available (round still running or not found)")
+        raise HTTPException(404, "Отчёт недоступен (игра ещё идёт или не найдена)")
     return rnd.report
 
 
@@ -157,7 +157,7 @@ async def report_download(round_id: int, fmt: str = Query("md", pattern="^(md|js
                           user: User = Depends(current_user), db: AsyncSession = Depends(get_db)):
     rnd = await db.get(Round, round_id)
     if not rnd or not rnd.report:
-        raise HTTPException(404, "Report not available")
+        raise HTTPException(404, "Отчёт недоступен")
     if fmt == "json":
         import json
 
@@ -171,9 +171,9 @@ async def report_download(round_id: int, fmt: str = Query("md", pattern="^(md|js
 @router.get("/chat/{channel}")
 async def chat_history(channel: str, user: User = Depends(current_user), db: AsyncSession = Depends(get_db)):
     if channel not in ("all", "red", "blue"):
-        raise HTTPException(404, "unknown channel")
+        raise HTTPException(404, "Неизвестный канал")
     if channel != "all" and user.role not in (channel, "admin"):
-        raise HTTPException(403, "team channel")
+        raise HTTPException(403, "Это канал другой команды")
     rows = (await db.execute(select(ChatMessage).where(ChatMessage.channel == channel)
                              .order_by(ChatMessage.id.desc()).limit(200))).scalars().all()
     return [chat_dict(m) for m in reversed(rows)]
@@ -214,7 +214,7 @@ async def evidence_delete(eid: int, user: User = Depends(require_roles("red", "b
                           db: AsyncSession = Depends(get_db)):
     e = await db.get(Evidence, eid)
     if not e or (user.role != "admin" and e.team != user.role):
-        raise HTTPException(404, "not found")
+        raise HTTPException(404, "Не найдено")
     await db.execute(delete(Evidence).where(Evidence.id == eid))
     await db.commit()
     return {"ok": True}

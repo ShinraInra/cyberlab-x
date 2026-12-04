@@ -3,8 +3,11 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import {
   Activity, BookOpenCheck, Bug, ChevronLeft, Crosshair, DatabaseZap, FileText, Fingerprint, Gauge, Globe2,
   LogOut, MessagesSquare, Network, Radar, Server, Settings, ShieldCheck, ShieldHalf, Siren, SquareTerminal,
-  Swords, Target, TimerReset, UserCog, Wifi, WifiOff, Lock, Flag, History, Bot, Menu,
+  Swords, Target, TimerReset, UserCog, Wifi, WifiOff, Lock, Flag, History, Bot, Menu, GraduationCap, CalendarDays,
+  Trophy, UserRound, School, Volume2, VolumeX, CircleHelp,
 } from "lucide-react";
+import { onSoundChange, setSoundEnabled, soundEnabled } from "../lib/sound";
+import Tour, { tourKey } from "./Tour";
 import { useLab } from "../lib/store";
 import { mmss } from "../lib/format";
 import type { Role } from "../lib/types";
@@ -16,9 +19,16 @@ const NAV: { group: string; items: NavItem[] }[] = [
   { group: "Игра", items: [
     { to: "/", label: "Battle Arena", icon: <Swords /> },
     { to: "/dashboard", label: "Панель игры", icon: <Gauge /> },
+    { to: "/daily", label: "Задание дня", icon: <CalendarDays /> },
+    { to: "/tournaments", label: "Сезоны и турниры", icon: <Trophy /> },
     { to: "/ctf", label: "CTF Arena", icon: <Flag /> },
     { to: "/replay", label: "Attack Replay", icon: <History /> },
     { to: "/assistant", label: "ИИ-помощник", icon: <Bot /> },
+  ] },
+  { group: "Обучение", items: [
+    { to: "/learn", label: "Учебник", icon: <GraduationCap /> },
+    { to: "/profile", label: "Мой профиль", icon: <UserRound /> },
+    { to: "/teacher", label: "Кабинет учителя", icon: <School />, roles: ["teacher", "admin"] },
   ] },
   { group: "Общее", items: [
     { to: "/map", label: "Карта сети", icon: <Network /> },
@@ -59,7 +69,18 @@ function useCountdown(endsAt?: string | null, serverTime?: string) {
   return (new Date(endsAt).getTime() - (now + offset)) / 1000;
 }
 
-function TopBar({ onMenu }: { onMenu: () => void }) {
+function SoundButton() {
+  const [on, setOn] = useState(soundEnabled());
+  useEffect(() => onSoundChange(setOn), []);
+  return (
+    <button data-tour="sound" onClick={() => setSoundEnabled(!on)} className="rounded-lg p-2 text-ink-300 hover:bg-ink-800 hover:text-white"
+      title={on ? "Звук включён — выключить" : "Звук выключен — включить"} aria-label={on ? "Выключить звук" : "Включить звук"} aria-pressed={on}>
+      {on ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+    </button>
+  );
+}
+
+function TopBar({ onMenu, onHelp }: { onMenu: () => void; onHelp: () => void }) {
   const { lab, user, wsStatus, latency, players, logout } = useLab();
   const left = useCountdown(lab?.round?.ends_at, lab?.server_time);
   const red = players.find((p) => p.role === "red");
@@ -121,15 +142,19 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
         wsStatus === "online" ? "border-neon/30 text-neon" : wsStatus === "connecting" ? "border-amber/40 text-amber" : "border-threat/40 text-threat")}
         title="Соединение реального времени (WebSocket) и задержка">
         {wsStatus === "online" ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-        {wsStatus === "online" ? `${latency ?? "–"}ms` : wsStatus}
+        {wsStatus === "online" ? `${latency ?? "–"} мс` : wsStatus === "connecting" ? "подключение" : "нет связи"}
       </div>
+      <SoundButton />
+      <button data-tour="help" onClick={onHelp} className="rounded-lg p-2 text-ink-300 hover:bg-ink-800 hover:text-white" title="Показать тур по интерфейсу" aria-label="Помощь: тур по интерфейсу">
+        <CircleHelp className="h-4 w-4" />
+      </button>
 
       {user && (
         <div className="flex items-center gap-3 border-l border-ink-700 pl-4">
           <div className="hidden text-right leading-tight sm:block">
             <div className="text-sm font-medium text-white">{user.display_name}</div>
             <div className="flex items-center justify-end gap-2">
-              <span className={cx("font-mono text-[10px] uppercase", user.role === "red" ? "text-threat" : user.role === "blue" ? "text-azure" : "text-amber")}>{user.role}</span>
+              <span className={cx("font-mono text-[10px] uppercase", user.role === "red" ? "text-threat" : user.role === "blue" ? "text-azure" : "text-amber")}>{({ red: "Red · атака", blue: "Blue · защита", admin: "админ", teacher: "учитель" } as Record<string, string>)[user.role] ?? user.role}</span>
               <span className="font-mono text-[10px] text-ink-300">LVL {user.level}</span>
               <div className="h-1 w-14 overflow-hidden rounded bg-ink-700"><div className="h-full bg-neon" style={{ width: `${pct}%` }} /></div>
             </div>
@@ -146,7 +171,14 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
   const loc = useLocation();
+  const [tour, setTour] = useState(false);
   useEffect(() => { window.scrollTo(0, 0); setMobile(false); }, [loc.pathname]);
+  useEffect(() => {
+    if (!user) return;
+    let seen = "1";
+    try { seen = localStorage.getItem(tourKey(user.id)) ?? ""; } catch { /* storage blocked: skip the tour */ }
+    if (!seen) setTour(true);
+  }, [user?.id]);
   return (
     <div className="flex min-h-screen">
       {mobile && <div className="fixed inset-0 z-40 bg-ink-950/70 md:hidden" onClick={() => setMobile(false)} />}
@@ -173,7 +205,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               {g.items.map((it) => {
                 const locked = it.roles && user && !it.roles.includes(user.role);
                 return (
-                  <NavLink key={it.to} to={it.to} end={it.to === "/"} title={it.label}
+                  <NavLink key={it.to} to={it.to} end={it.to === "/"} title={it.label} data-tour={it.to}
                     className={({ isActive }) => cx(
                       "group relative mb-0.5 flex items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] transition",
                       isActive ? "bg-gradient-to-r from-neon/15 to-transparent text-white" : "text-ink-300 hover:bg-ink-800/70 hover:text-ink-100",
@@ -200,7 +232,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         )}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar onMenu={() => setMobile(true)} />
+        <TopBar onMenu={() => setMobile(true)} onHelp={() => setTour(true)} />
+        <Tour open={tour} onClose={() => setTour(false)} />
         <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 sm:p-5">{children}</main>
       </div>
     </div>

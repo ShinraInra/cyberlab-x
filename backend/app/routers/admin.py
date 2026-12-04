@@ -26,7 +26,7 @@ async def users(user: User = Depends(ADMIN), db: AsyncSession = Depends(get_db))
 async def create_user(body: AdminUserIn, request: Request, user: User = Depends(ADMIN), db: AsyncSession = Depends(get_db)):
     validate_password_strength(body.password)
     if (await db.execute(select(User).where(User.username == body.username))).scalar_one_or_none():
-        raise HTTPException(409, "Username already taken")
+        raise HTTPException(409, "Такой логин уже занят")
     u = User(username=body.username, display_name=body.display_name, role=body.role,
              password_hash=hash_password(body.password))
     db.add(u)
@@ -40,9 +40,9 @@ async def patch_user(uid: int, body: AdminUserPatch, request: Request, user: Use
                      db: AsyncSession = Depends(get_db)):
     u = await db.get(User, uid)
     if not u:
-        raise HTTPException(404, "not found")
+        raise HTTPException(404, "Не найдено")
     if u.id == user.id and (body.is_active is False or (body.role and body.role != "admin")):
-        raise HTTPException(400, "You cannot demote or disable yourself")
+        raise HTTPException(400, "Нельзя понизить или отключить самого себя")
     if body.role:
         u.role = body.role
     if body.is_active is not None:

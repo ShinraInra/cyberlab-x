@@ -9,7 +9,7 @@ export interface ModeStatus { available: boolean; status: string; opponent?: { d
 export interface ModesInfo { running: boolean; can_play: boolean; modes: Record<Mode, ModeStatus>; ai_levels: Record<AiLevel, string> }
 
 export interface GameSession {
-  id: string | null; mode: Exclude<Mode, "replay">; status: string; round_id: number; difficulty: string; minutes?: number;
+  id: string | null; mode: Exclude<Mode, "replay"> | "daily"; status: string; round_id: number; difficulty: string; minutes?: number;
   ai_side?: string | null; ai_level?: AiLevel | null; red?: string | null; blue?: string | null;
   red_user_id?: number | null; blue_user_id?: number | null; created_at?: string; ended_at?: string | null;
   result?: { winner: string; scores: { red: number; blue: number }; reason?: string } | null;
@@ -17,8 +17,9 @@ export interface GameSession {
 export interface AiStatus { side: string; level: AiLevel; label: string; phase: string; decisions: number }
 export interface CurrentGame { session: GameSession | null; my_side?: "red" | "blue" | null; ai?: AiStatus | null; ends_at?: string }
 
-export const MODE_RU: Record<Mode, string> = {
+export const MODE_RU: Record<Mode | "daily", string> = {
   cyber_war: "Кибервойна", pvai: "Игрок против ИИ", ctf: "CTF Arena", replay: "Attack Replay", training: "Тренировка",
+  daily: "Задание дня",
 };
 export const LEVEL_RU: Record<AiLevel, string> = { beginner: "Новичок", intermediate: "Средний", advanced: "Продвинутый", expert: "Эксперт" };
 export const DIFF_RU: Record<string, string> = { easy: "Лёгкая", normal: "Средняя", hard: "Сложная" };

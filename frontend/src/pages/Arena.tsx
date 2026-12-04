@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Bot, Brain, Clock, Flag, Gauge, HelpCircle, History, Medal, Play, PlayCircle, ShieldHalf, Square, Swords,
-  Target, Trophy, Users, X, Zap,
+  Target, Trophy, Users, X, Zap, CalendarDays, GraduationCap, UserRound,
 } from "lucide-react";
 import { api } from "../lib/api";
 import { useLab, useStream } from "../lib/store";
@@ -72,7 +72,7 @@ export default function Arena() {
 
   const goToGame = (s: GameSession | null | undefined, side?: string | null) => {
     if (!s) return;
-    if (s.mode === "ctf") navigate("/ctf");
+    if (s.mode === "ctf" || s.mode === "daily") navigate("/ctf");
     else navigate(side === "blue" ? "/blue" : side === "red" ? "/red" : "/dashboard");
   };
 
@@ -144,20 +144,22 @@ export default function Arena() {
         </section>
       )}
 
+      <ExtraStrip />
+
       {/* ============================================================ MODES */}
       <section>
-        <div className="mb-3 flex items-end justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="label !text-neon">Шаг 1</div>
             <h2 className="text-xl font-bold text-white">Выберите режим игры</h2>
           </div>
-          {user?.role === "admin" && <span className="text-xs text-amber">Администратор только наблюдает — для игры войдите аккаунтом игрока.</span>}
+          {(user?.role === "admin" || user?.role === "teacher") && <span className="text-xs text-amber">{user.role === "admin" ? "Администратор" : "Учитель"} только наблюдает — для игры войдите аккаунтом игрока.</span>}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" data-tour="modes">
           {MODE_DEFS.map((m) => {
             const st = info?.modes[m.id];
             const resume = sess && m.id !== "replay" && sess.mode === m.id;
-            const blocked = user?.role === "admin" && m.id !== "replay";
+            const blocked = (user?.role === "admin" || user?.role === "teacher") && m.id !== "replay";
             const available = !!st?.available && !blocked;
             return (
               <article key={m.id} className={cx("mode-card panel group flex flex-col overflow-hidden",
@@ -415,5 +417,38 @@ function StartDialog({ mode, info, myRole, onClose, onStart }: {
         </div>
       </div>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ daily / textbook / season / profile shortcuts */
+function ExtraStrip() {
+  const [daily, setDaily] = useState<{ title: string; solved: boolean; streak: number; leaderboard: unknown[] } | null>(null);
+  const [rank, setRank] = useState<{ title: string; progress: number; next_title: string | null } | null>(null);
+  const [lessons, setLessons] = useState<{ progress: { passed: boolean } }[] | null>(null);
+  useEffect(() => {
+    api<any>("/api/progress/daily").then(setDaily).catch(() => {});
+    api<any>("/api/progress/ranks").then((r) => setRank(r.mine)).catch(() => {});
+    api<any[]>("/api/progress/lessons").then(setLessons).catch(() => {});
+  }, []);
+  const passed = lessons?.filter((l) => l.progress.passed).length ?? 0;
+  const items = [
+    { to: "/daily", icon: <CalendarDays />, title: "Задание дня", text: daily ? `${daily.title}${daily.solved ? " · решено ✓" : ""}` : "…", sub: daily ? `решили сегодня: ${daily.leaderboard.length} · ваша серия: ${daily.streak}` : "" },
+    { to: "/learn", icon: <GraduationCap />, title: "Учебник", text: lessons ? `Пройдено уроков: ${passed} из ${lessons.length}` : "…", sub: "урок → тест → практика" },
+    { to: "/tournaments", icon: <Trophy />, title: "Сезоны и турниры", text: "Рейтинг месяца и турниры", sub: "серии со сменой сторон" },
+    { to: "/profile", icon: <UserRound />, title: "Мой ранг", text: rank ? rank.title : "…", sub: rank?.next_title ? `до «${rank.next_title}»: ${rank.progress}%` : "достижения и статистика" },
+  ];
+  return (
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {items.map((it) => (
+        <Link key={it.to} to={it.to} className="panel group flex min-w-0 items-start gap-3 p-4 transition hover:border-neon/40">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-neon/30 bg-neon/10 text-neon [&>svg]:h-5 [&>svg]:w-5">{it.icon}</div>
+          <div className="min-w-0">
+            <div className="label">{it.title}</div>
+            <div className="truncate font-semibold text-white group-hover:text-neon">{it.text}</div>
+            <div className="truncate text-xs text-ink-400">{it.sub}</div>
+          </div>
+        </Link>
+      ))}
+    </section>
   );
 }

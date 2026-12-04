@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, getToken, setToken, setUnauthorizedHandler } from "./api";
+import { play } from "./sound";
 import type { Alert, ChatMsg, LabEvent, LabLog, LabState, Player, User } from "./types";
 
 /* ------------------------------------------------------------------ toasts */
@@ -144,8 +145,17 @@ export function LabProvider({ children }: { children: ReactNode }) {
             if (["round", "compromise", "containment"].includes(msg.event.kind)) notify("info", msg.event.title);
             if (msg.event.kind === "mission") notify("ok", msg.event.title);
             if (msg.event.kind === "ids_alert") notify("alert", msg.event.title);
+            if (msg.event.kind === "compromise") play("compromise");
             break;
-          case "alert": setLiveAlerts((a) => [msg.alert, ...a].slice(0, 300)); notify("alert", `${msg.alert.severity.toUpperCase()}: ${msg.alert.title}`); break;
+          case "token":
+            // the server changed this player's team (e.g. side swap in a tournament series)
+            setToken(msg.token); setUser(msg.user); notify("info", msg.reason ?? "Ваша роль изменилась");
+            break;
+          case "achievement":
+            play("achievement"); notify("ok", `🏆 Достижение «${msg.title}» (+${msg.xp} XP): ${msg.desc}`);
+            break;
+          case "ctf": play("flag"); break;
+          case "alert": play("alert"); setLiveAlerts((a) => [msg.alert, ...a].slice(0, 300)); notify("alert", `${msg.alert.severity.toUpperCase()}: ${msg.alert.title}`); break;
           case "lablogs": setLiveLogs((l) => [...msg.logs.slice().reverse(), ...l].slice(0, 800)); break;
           case "chat": setChat((c) => [...c, msg.message].slice(-500)); break;
           case "score":

@@ -6,19 +6,19 @@ import random
 from .scenarios import CATALOG
 
 RED_GENERIC = {
-    "red:discover": ("Map the battlefield", "Run network discovery and identify every live host in 10.66.0.0/24.", "easy", 50),
-    "red:inventory3": ("Service inventory", "Inventory services on at least 3 different hosts.", "easy", 60),
-    "red:evidence3": ("Chain of custody", "Collect at least 3 pieces of evidence in the Evidence Locker.", "easy", 50),
-    "red:stealth": ("Ghost operator", "Get your first accepted finding before Blue's IDS raises a port-scan alert.", "hard", 150),
-    "red:three_findings": ("Triple threat", "Get 3 findings accepted in this round.", "medium", 120),
+    "red:discover": ("Карта поля боя", "Запустите обнаружение узлов и найдите все работающие узлы в 10.66.0.0/24.", "easy", 50),
+    "red:inventory3": ("Перепись служб", "Просканируйте службы минимум на 3 разных узлах.", "easy", 60),
+    "red:evidence3": ("Цепочка доказательств", "Сохраните минимум 3 доказательства в хранилище.", "easy", 50),
+    "red:stealth": ("Призрак", "Сдайте первую находку раньше, чем IDS защиты заметит сканирование портов.", "hard", 150),
+    "red:three_findings": ("Тройная угроза", "Сдайте 3 принятые находки за игру.", "medium", 120),
 }
 BLUE_GENERIC = {
-    "blue:rules5": ("Tune the SIEM", "Enable at least 5 detection rules in the SOC Center.", "easy", 60),
-    "blue:ack5": ("Alert triage", "Acknowledge at least 5 security alerts.", "easy", 60),
-    "blue:waf": ("Shield the web tier", "Deploy the web application firewall in front of web-01.", "easy", 50),
-    "blue:incident": ("Incident commander", "Open an incident from correlated alerts and document it.", "medium", 80),
-    "blue:leakscan": ("Leak hunter", "Run a data-leak investigation scan against the web tier.", "easy", 40),
-    "blue:audit_all": ("Full audit", "Audit all three production servers (web-01, db-01, test-01).", "medium", 90),
+    "blue:rules5": ("Настройка SIEM", "Включите минимум 5 правил обнаружения в SOC-центре.", "easy", 60),
+    "blue:ack5": ("Разбор алертов", "Примите в работу минимум 5 алертов.", "easy", 60),
+    "blue:waf": ("Щит для веба", "Включите WAF перед web-01.", "easy", 50),
+    "blue:incident": ("Командир инцидента", "Откройте инцидент по связанным алертам и опишите его.", "medium", 80),
+    "blue:leakscan": ("Охотник за утечками", "Проведите расследование утечек на веб-серверах.", "easy", 40),
+    "blue:audit_all": ("Полный аудит", "Проведите аудит всех трёх серверов (web-01, db-01, test-01).", "medium", 90),
 }
 
 
@@ -27,9 +27,9 @@ def generate(vuln_keys: list[str], rng: random.Random | None = None) -> list[dic
     missions: list[dict] = []
     for key in vuln_keys:
         v = CATALOG[key]
-        missions.append(dict(team="red", key=f"red:vuln:{key}", title=f"Prove: {v['category']} on {v['node']}",
+        missions.append(dict(team="red", key=f"red:vuln:{key}", title=f"Докажите: {v['title']} ({v['node']})",
                              description=v["red_hint"], difficulty=v["difficulty"], points=60))
-        missions.append(dict(team="blue", key=f"blue:vuln:{key}", title=f"Fix: {v['category']} on {v['node']}",
+        missions.append(dict(team="blue", key=f"blue:vuln:{key}", title=f"Исправьте: {v['title']} ({v['node']})",
                              description=v["blue_hint"], difficulty=v["difficulty"], points=60))
     for pool, team, n in ((RED_GENERIC, "red", 3), (BLUE_GENERIC, "blue", 4)):
         for key in rng.sample(list(pool), n):
