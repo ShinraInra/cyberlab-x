@@ -13,6 +13,13 @@ if ($Stop) { docker compose --profile zap stop; exit 0 }
 
 function RandStr { -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 40 | ForEach-Object { [char]$_ }) }
 if (-not (Test-Path .env)) {
+  docker volume inspect cyberlabx_pgdata *> $null
+  if ($LASTEXITCODE -eq 0) {
+    Write-Host "[!] Найдена база данных от прошлой установки, но в этой папке нет файла .env." -ForegroundColor Yellow
+    Write-Host "    Скопируйте .env из старой папки проекта сюда и запустите start.ps1 снова." -ForegroundColor Yellow
+    Write-Host "    Или удалите старую базу (аккаунты и прогресс пропадут): docker compose down -v" -ForegroundColor Yellow
+    exit 1
+  }
   $c = Get-Content .env.example
   $c = $c -replace '^JWT_SECRET=.*', "JWT_SECRET=$(RandStr)"
   $c = $c -replace '^LAB_CONTROL_TOKEN=.*', "LAB_CONTROL_TOKEN=$(RandStr)"

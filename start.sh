@@ -36,6 +36,12 @@ setenv() { # setenv KEY VALUE  (replace or append in .env)
 
 ensure_env() {
   if [[ ! -f .env ]]; then
+    if docker volume inspect cyberlabx_pgdata >/dev/null 2>&1; then
+      echo "[!] Найдена база данных от прошлой установки, но в этой папке нет файла .env."
+      echo "    Скопируйте .env из старой папки проекта сюда и запустите ./start.sh снова."
+      echo "    Или удалите старую базу (аккаунты и прогресс пропадут): docker compose down -v"
+      exit 1
+    fi
     cp .env.example .env
     setenv JWT_SECRET "$(rand)"
     setenv LAB_CONTROL_TOKEN "$(rand)"

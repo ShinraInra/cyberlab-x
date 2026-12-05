@@ -155,6 +155,8 @@ python3 scripts/smoke_test.py http://127.0.0.1:8000   # сквозной тес�
 
 ## 8. Частые проблемы
 
+- **`password authentication failed for user "cyberlab"` в логах backend.** Проект скачан в новую папку без старого `.env`, и пароль базы не совпадает. Скопируйте `.env` из старой папки (с заменой) и запустите скрипт снова. Если старого `.env` нет — `docker compose down -v` (удалит аккаунты и прогресс) и запуск заново.
+
 | Симптом | Решение |
 |---|---|
 | `Docker daemon is not running` | запустите Docker Desktop или `sudo systemctl start docker` |
