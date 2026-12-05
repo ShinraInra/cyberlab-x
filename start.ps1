@@ -15,9 +15,9 @@ function RandStr { -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 40
 if (-not (Test-Path .env)) {
   docker volume inspect cyberlabx_pgdata *> $null
   if ($LASTEXITCODE -eq 0) {
-    Write-Host "[!] Найдена база данных от прошлой установки, но в этой папке нет файла .env." -ForegroundColor Yellow
-    Write-Host "    Скопируйте .env из старой папки проекта сюда и запустите start.ps1 снова." -ForegroundColor Yellow
-    Write-Host "    Или удалите старую базу (аккаунты и прогресс пропадут): docker compose down -v" -ForegroundColor Yellow
+    Write-Host "[!] A database from a previous install exists, but this folder has no .env file." -ForegroundColor Yellow
+    Write-Host "    Copy .env from the old project folder here and run start.ps1 again." -ForegroundColor Yellow
+    Write-Host "    Or delete the old database (accounts and progress are lost): docker compose down -v" -ForegroundColor Yellow
     exit 1
   }
   $c = Get-Content .env.example
