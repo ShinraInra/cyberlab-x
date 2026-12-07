@@ -364,6 +364,11 @@ def admin(request: Request):
                   f'<div class="card"><b>Последние записи</b><table>{rows}</table></div>')
 
 
+from .worldskills import router as ws_router  # noqa: E402  (after FLAGS/PUBLIC/app are defined)
+
+app.include_router(ws_router)
+
+
 @app.on_event("startup")
 def _startup():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
