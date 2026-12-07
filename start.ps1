@@ -13,13 +13,6 @@ if ($Stop) { docker compose --profile zap stop; exit 0 }
 
 function RandStr { -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 40 | ForEach-Object { [char]$_ }) }
 if (-not (Test-Path .env)) {
-  docker volume inspect cyberlabx_pgdata *> $null
-  if ($LASTEXITCODE -eq 0) {
-    Write-Host "[!] A database from a previous install exists, but this folder has no .env file." -ForegroundColor Yellow
-    Write-Host "    Copy .env from the old project folder here and run start.ps1 again." -ForegroundColor Yellow
-    Write-Host "    Or delete the old database (accounts and progress are lost): docker compose down -v" -ForegroundColor Yellow
-    exit 1
-  }
   $c = Get-Content .env.example
   $c = $c -replace '^JWT_SECRET=.*', "JWT_SECRET=$(RandStr)"
   $c = $c -replace '^LAB_CONTROL_TOKEN=.*', "LAB_CONTROL_TOKEN=$(RandStr)"
@@ -29,6 +22,13 @@ if (-not (Test-Path .env)) {
   $c = $c -replace '^TERM_TOKEN=.*', "TERM_TOKEN=$(RandStr)"
   $c | Set-Content .env -Encoding ascii
   Write-Host "[ok] generated .env with random secrets" -ForegroundColor Green
+  # A leftover database volume from a previous install uses an old password that will not
+  # match the fresh .env, so reset it (its password is unrecoverable without the old .env).
+  docker volume inspect cyberlabx_pgdata *> $null
+  if ($LASTEXITCODE -eq 0) {
+    Write-Host "[i] Old database from a previous install found; resetting it to match the new secrets." -ForegroundColor Yellow
+    docker compose down -v *> $null
+  }
 }
 $profiles = @()
 if ($Zap) { $profiles = @("--profile", "zap"); (Get-Content .env) -replace '^ZAP_URL=.*', 'ZAP_URL=http://10.66.0.60:8090' | Set-Content .env -Encoding ascii }

@@ -36,25 +36,25 @@ setenv() { # setenv KEY VALUE  (replace or append in .env)
 
 ensure_env() {
   if [[ ! -f .env ]]; then
-    if docker volume inspect cyberlabx_pgdata >/dev/null 2>&1; then
-      echo "[!] Найдена база данных от прошлой установки, но в этой папке нет файла .env."
-      echo "    Скопируйте .env из старой папки проекта сюда и запустите ./start.sh снова."
-      echo "    Или удалите старую базу (аккаунты и прогресс пропадут): docker compose down -v"
-      exit 1
-    fi
     cp .env.example .env
     setenv JWT_SECRET "$(rand)"
     setenv LAB_CONTROL_TOKEN "$(rand)"
     setenv POSTGRES_PASSWORD "$(rand)"
     setenv ZAP_API_KEY "$(rand)"
+    setenv FLAG_SEED "$(rand)"
+    setenv TERM_TOKEN "$(rand)"
     chmod 600 .env
     ok "generated .env with random secrets"
+    # Старый том базы от прошлой установки использует другой пароль и не подойдёт
+    # к свежему .env (восстановить его без старого .env нельзя) — сбрасываем.
+    if docker volume inspect cyberlabx_pgdata >/dev/null 2>&1; then
+      echo "[i] Старая база от прошлой установки не совпадает с новыми паролями — удаляю её."
+      docker compose down -v >/dev/null 2>&1 || true
+    fi
   fi
   if [[ " ${PROFILES[*]-} " == *" zap "* ]]; then
     setenv ZAP_URL "http://10.66.0.60:8090"
     grep -q '^ZAP_API_KEY=.\+' .env || setenv ZAP_API_KEY "$(rand)"
-    grep -q '^FLAG_SEED=.\+' .env && ! grep -q '^FLAG_SEED=change-me' .env || setenv FLAG_SEED "$(rand)"
-    grep -q '^TERM_TOKEN=.\+' .env && ! grep -q '^TERM_TOKEN=change-me' .env || setenv TERM_TOKEN "$(rand)"
   fi
   if [[ " ${PROFILES[*]-} " == *" wazuh "* ]]; then setenv WAZUH_SYSLOG "10.66.0.70:514"; fi
 }
