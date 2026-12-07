@@ -2,6 +2,11 @@
 #   powershell -ExecutionPolicy Bypass -File .\start.ps1 [-Zap] [-Stop]
 param([switch]$Zap, [switch]$Stop)
 $ErrorActionPreference = "Stop"
+# PowerShell 7.4+ turns any non-zero exit code from a native command (docker)
+# into a terminating error while ErrorActionPreference is Stop. Our docker
+# probes (volume inspect on a missing volume, etc.) exit non-zero on purpose,
+# so disable that behaviour and rely on $LASTEXITCODE checks instead.
+if (Test-Path variable:PSNativeCommandUseErrorActionPreference) { $PSNativeCommandUseErrorActionPreference = $false }
 Set-Location $PSScriptRoot
 
 function Fail($m) { Write-Host "[error] $m" -ForegroundColor Red; exit 1 }
@@ -24,8 +29,9 @@ if (-not (Test-Path .env)) {
   Write-Host "[ok] generated .env with random secrets" -ForegroundColor Green
   # A leftover database volume from a previous install uses an old password that will not
   # match the fresh .env, so reset it (its password is unrecoverable without the old .env).
-  docker volume inspect cyberlabx_pgdata *> $null
-  if ($LASTEXITCODE -eq 0) {
+  # 'docker volume ls' always exits 0 (unlike 'volume inspect'), so no scary red error here.
+  $oldVol = docker volume ls -q -f "name=^cyberlabx_pgdata$" 2>$null
+  if ($oldVol) {
     Write-Host "[i] Old database from a previous install found; resetting it to match the new secrets." -ForegroundColor Yellow
     docker compose down -v *> $null
   }
