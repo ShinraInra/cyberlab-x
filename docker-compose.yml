@@ -110,6 +110,32 @@ services:
     cpus: 0.5
 
   # ------------------------------------------------------------------ isolated training lab
+  # Hospital training target (attack/defense). Isolated, no egress, resource-limited.
+  hospital:
+    build: ./hospital
+    image: cyberlabx-hospital:latest
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      backend: { condition: service_started }
+    environment:
+      FLAG_SEED: ${FLAG_SEED:-change-me-per-install}
+      HOSPITAL_DIR: /srv/hospital
+    tmpfs:
+      - /srv/hospital:uid=10001,gid=10001
+    networks: { labnet: { ipv4_address: 10.66.0.11 } }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8070/healthz',timeout=2)"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
   web-01:
     <<: *lab-node
     command: ["python", "-m", "labsvc.run", "node", "web-01"]
