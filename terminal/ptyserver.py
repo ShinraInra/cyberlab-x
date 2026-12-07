@@ -41,11 +41,14 @@ TOKEN = os.environ.get("TERM_TOKEN", "")
 BANNER = os.environ.get("TERM_BANNER", "CYBERLAB X — рабочая станция. Изолированная сеть, без интернета.\r\n")
 
 from .learn import router as learn_router, setup_artifacts  # noqa: E402
+from .career import router as career_router  # noqa: E402
 
 app = FastAPI(title="CYBERLAB X terminal")
 app.mount("/vendor", StaticFiles(directory=str(Path(__file__).parent / "vendor")), name="vendor")
 app.include_router(learn_router)
+app.include_router(career_router)
 LEARN_HTML = (Path(__file__).parent / "learn.html").read_text()
+CAREER_HTML = (Path(__file__).parent / "career.html").read_text()
 
 
 @app.on_event("startup")
@@ -66,6 +69,11 @@ def _inject(html: str) -> str:
 @app.get("/", response_class=HTMLResponse)
 def hub():
     return HTMLResponse(_inject(LEARN_HTML))
+
+
+@app.get("/career", response_class=HTMLResponse)
+def career_page():
+    return HTMLResponse(_inject(CAREER_HTML))
 
 
 @app.get("/arena", response_class=HTMLResponse)

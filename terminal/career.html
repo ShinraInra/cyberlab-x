@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYBERLAB X · Карьера</title>
+<!-- ARENA_CONFIG -->
+<link rel="stylesheet" href="/vendor/xterm.min.css">
+<style>
+:root{--bg:#070b12;--panel:#0f1724;--panel2:#131e2e;--line:#22344a;--ink:#dbe7f3;--mut:#7f97b0;
+  --neon:#49d0a0;--blue:#8fd0ff;--amber:#f0b44b;--red:#ff5d6c;--violet:#b48cff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,Arial;overflow:hidden}
+button{font:inherit;cursor:pointer}
+.btn{background:#1b6ca8;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:600}
+.btn:hover{background:#2484c7}.btn.ghost{background:#1d2c3f}.btn.red{background:#b3263a}.btn.green{background:#1f8a63}
+.btn:disabled{opacity:.45;cursor:default}
+/* ---------- start / fired screens */
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:50;
+  background:radial-gradient(circle at 30% 20%,#12304a 0,#070b12 60%)}
+.screen .box{width:min(560px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px}
+.screen h1{margin:0 0 6px;font-size:26px}.screen p{color:var(--mut);line-height:1.5}
+.screen input{width:100%;padding:11px 12px;border-radius:8px;border:1px solid var(--line);background:#0a111b;color:var(--ink);font-size:15px;margin:10px 0 16px}
+.screen ul{color:var(--mut);padding-left:18px;line-height:1.6;font-size:14px}
+#fired .box{border-color:var(--red);text-align:center}#fired h1{color:var(--red);font-size:34px}
+/* ---------- layout */
+#game{display:none;height:100%;grid-template-rows:52px 1fr;}
+.top{display:flex;align-items:center;gap:18px;padding:0 16px;background:#0b1320;border-bottom:1px solid var(--line)}
+.top .logo{font-weight:700;color:var(--neon)}.top .co{color:var(--mut);font-size:13px}
+.stat{display:flex;flex-direction:column;font-size:11px;color:var(--mut);min-width:90px}
+.stat b{font-size:15px;color:var(--ink)}
+.repbar{height:5px;width:110px;background:#1d2c3f;border-radius:4px;overflow:hidden;margin-top:3px}
+.repbar i{display:block;height:100%;background:var(--neon);transition:.3s}
+.top .sp{flex:1}.clock{font-variant-numeric:tabular-nums;color:var(--blue);font-size:14px}
+.main{display:grid;grid-template-columns:300px 1fr 360px;min-height:0}
+.col{min-height:0;display:flex;flex-direction:column;border-right:1px solid var(--line)}
+.col h3{margin:0;padding:11px 14px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);border-bottom:1px solid var(--line)}
+.scroll{overflow:auto;flex:1;min-height:0}
+/* inbox */
+.tk{padding:10px 14px;border-bottom:1px solid #18263a;cursor:pointer;position:relative}
+.tk:hover{background:#111c2b}.tk.sel{background:#14243a;box-shadow:inset 3px 0 var(--blue)}
+.tk .fr{font-size:11px;color:var(--mut)}.tk .ti{font-size:14px;margin-top:2px}
+.tk .meta{display:flex;justify-content:space-between;font-size:11px;margin-top:5px;color:var(--amber)}
+.tk.incident{background:#2a0f16}.tk.incident.sel{box-shadow:inset 3px 0 var(--red)}
+.tk.incident .ti{color:#ffb3bb}.tk.detective .ti{color:#d6c2ff}
+.tk.done,.tk.failed{opacity:.5}.tk .st{font-size:11px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--blue);margin-right:6px}
+.tk.incident .dot{background:var(--red);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+/* terminal */
+.termwrap{padding:8px;background:#000;flex:1;min-height:0}
+#term{height:100%}
+/* ticket panel */
+.tp{padding:14px}.tp h2{margin:0 0 4px;font-size:18px}.tp .fr{color:var(--mut);font-size:12px}
+.tp .body{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px;margin:12px 0;line-height:1.5;font-size:14px}
+.tp .reward{color:var(--amber);font-weight:600}
+.tp .timer{font-size:22px;color:var(--red);font-variant-numeric:tabular-nums;font-weight:700}
+.tp .hint{background:#16241a;border:1px solid #2d5a3e;border-radius:8px;padding:9px;font-family:ui-monospace,monospace;font-size:12.5px;color:#9fe0c4;white-space:pre-wrap;margin-top:10px}
+.tp .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.res{margin-top:12px;padding:10px;border-radius:8px;font-size:14px}
+.res.ok{background:#0f2a1f;color:var(--neon)}.res.bad{background:#2a0f16;color:#ffb3bb}
+.feed{border-top:1px solid var(--line);height:34%;display:flex;flex-direction:column}
+.ev{padding:6px 14px;font-size:12.5px;border-bottom:1px solid #15222f}
+.ev.alarm,.ev.fail,.ev.fired{color:#ff9aa5}.ev.ok{color:var(--neon)}.ev.bad{color:#ffb3bb}.ev.promo{color:var(--amber)}
+.ev small{color:var(--mut);margin-right:6px}
+.empty{padding:20px;color:var(--mut);font-size:14px;line-height:1.6}
+/* alarm overlay */
+#alarm{position:fixed;inset:0;pointer-events:none;z-index:40;display:none;box-shadow:inset 0 0 0 6px var(--red);animation:pulse .8s infinite}
+@keyframes pulse{50%{box-shadow:inset 0 0 0 2px var(--red),inset 0 0 120px rgba(255,40,60,.25)}}
+.toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);background:#2a0f16;border:1px solid var(--red);color:#fff;padding:12px 18px;border-radius:10px;z-index:45;font-weight:600;display:none;max-width:90vw}
+.toast.promo{background:#2b2210;border-color:var(--amber)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:48}
+.modal .box{width:min(480px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.item{display:flex;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
+.item div{flex:1}.item small{color:var(--mut)}
+@media(max-width:1100px){.main{grid-template-columns:240px 1fr 300px}}
+</style>
+</head>
+<body>
+
+<div class="screen" id="startScr"><div class="box">
+  <h1>💼 Карьера в ИБ</h1>
+  <p>Вы устраиваетесь в компанию <b>МедТехСервис</b> младшим администратором. Тикеты приходят во входящие —
+     каждый решается <b>по-настоящему</b> в терминале и проверяется по результату.</p>
+  <ul>
+    <li>Сисадмин-задачи, расследования и отчёты для руководства</li>
+    <li>В любой момент может атаковать хакерская группа — у вас будет дедлайн</li>
+    <li>Зарплата, репутация, повышения. Репутация 0 — <b style="color:var(--red)">увольнение</b></li>
+  </ul>
+  <input id="pname" maxlength="40" placeholder="Ваше имя">
+  <div style="display:flex;gap:8px">
+    <button class="btn" id="goBtn" onclick="startCareer()">Выйти на работу (полный экран)</button>
+    <button class="btn ghost" id="contBtn" style="display:none" onclick="enterGame()">Продолжить</button>
+    <a class="btn ghost" href="/" style="text-decoration:none;margin-left:auto">← Обучение</a>
+  </div>
+</div></div>
+
+<div class="screen" id="fired" style="display:none"><div class="box">
+  <h1>ВЫ УВОЛЕНЫ</h1>
+  <p id="firedWhy"></p><p id="firedStats"></p>
+  <button class="btn red" onclick="newCareer()">Начать новую карьеру</button>
+</div></div>
+
+<div id="game">
+  <div class="top">
+    <span class="logo">CYBERLAB X</span><span class="co" id="co"></span>
+    <div class="stat">Должность<b id="rank"></b></div>
+    <div class="stat">Зарплата<b id="money"></b></div>
+    <div class="stat">Репутация<b id="rep"></b><div class="repbar"><i id="repbar"></i></div></div>
+    <div class="stat">Закрыто<b id="done"></b></div>
+    <span class="sp"></span>
+    <span class="clock" id="clock"></span>
+    <button class="btn ghost" onclick="openShop()">🛒 Магазин</button>
+    <button class="btn ghost" onclick="toggleFs()" title="Полный экран">⛶</button>
+  </div>
+  <div class="main">
+    <div class="col"><h3>📥 Входящие</h3><div class="scroll" id="inbox"></div></div>
+    <div class="col" style="border-right:1px solid var(--line)"><h3>🖥 Терминал · рабочая станция</h3>
+      <div class="termwrap"><div id="term"></div></div></div>
+    <div class="col" style="border-right:0">
+      <h3>📄 Тикет</h3><div class="scroll" id="ticket"><div class="empty">Выберите тикет слева.<br>Нажмите «Взять в работу» — файлы задачи появятся в <code>~/work/…</code>.</div></div>
+      <div class="feed"><h3>🔔 События</h3><div class="scroll" id="feed"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="alarm"></div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="shop"><div class="box">
+  <h2 style="margin-top:0">🛒 Магазин</h2><div id="shopItems"></div>
+  <div style="text-align:right;margin-top:10px"><button class="btn ghost" onclick="closeShop()">Закрыть</button></div>
+</div></div>
+
+<script src="/vendor/xterm.min.js"></script>
+<script src="/vendor/xterm-addon-fit.min.js"></script>
+<script>
+const CFG = window.__ARENA__ || {};
+let S = null, SEL = null, lastEvT = 0, TERM = null, WS = null, FIT = null, RESULT = {};
+const $ = id => document.getElementById(id);
+const esc = s => (s == null ? '' : '' + s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const KIND = {admin:'Сисадмин', detective:'Расследование', report:'Отчёт', incident:'ИНЦИДЕНТ'};
+const STATUS = {new:'новый', open:'в работе', done:'✔ закрыт', failed:'✖ провален'};
+
+async function api(path, opts) {
+  const r = await fetch('/career' + path, Object.assign({method: 'GET'}, opts || {}));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) j.error = j.error || ('Ошибка ' + r.status);
+  return j;
+}
+const post = (p, body) => api(p, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
+
+async function boot() {
+  const s = await api('/state');
+  if (s.started) {
+    $('contBtn').style.display = '';
+    $('goBtn').textContent = 'Новая карьера';
+    $('pname').value = s.name;
+    S = s; lastEvT = Math.max(0, ...s.events.map(e => e.t));
+    if (s.fired) showFired();
+  }
+}
+async function startCareer() {
+  if (S && !confirm('Начать заново? Прогресс текущей карьеры будет потерян.')) return;
+  S = await post('/start', {name: $('pname').value.trim()});
+  lastEvT = 0; SEL = null; RESULT = {};
+  enterGame();
+}
+function newCareer() { $('fired').style.display = 'none'; S = null; startCareer(); }
+function enterGame() {
+  $('startScr').style.display = 'none'; $('game').style.display = 'grid';
+  goFs(); startTerm(); render(); setInterval(poll, 3000); setInterval(clock, 1000); clock();
+}
+function goFs() { const e = document.documentElement; if (!document.fullscreenElement && e.requestFullscreen) e.requestFullscreen().catch(() => {}); }
+function toggleFs() { document.fullscreenElement ? document.exitFullscreen() : goFs(); }
+document.addEventListener('fullscreenchange', () => setTimeout(() => FIT && FIT.fit(), 150));
+
+async function poll() {
+  const s = await api('/state');
+  if (!s.error && s.started) { S = s; render(); }
+}
+function clock() {
+  const d = new Date(); $('clock').textContent = d.toLocaleTimeString('ru-RU');
+  if (!S) return;
+  S.tickets.forEach(t => { if (t.seconds_left != null && t.status !== 'done' && t.status !== 'failed') t.seconds_left = Math.max(0, t.seconds_left - 1); });
+  const t = S.tickets.find(x => x.id === SEL);
+  if (t && t.seconds_left != null && $('tmr')) $('tmr').textContent = fmt(t.seconds_left);
+  document.querySelectorAll('[data-left]').forEach(el => {
+    const tk = S.tickets.find(x => x.id === el.dataset.left); if (tk) el.textContent = '⏱ ' + fmt(tk.seconds_left);
+  });
+}
+const fmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+
+function render() {
+  if (!S) return;
+  $('co').textContent = S.company + ' · ' + S.name;
+  $('rank').textContent = S.rank;
+  $('money').textContent = S.money.toLocaleString('ru-RU') + ' ₽';
+  $('rep').textContent = S.rep + '/100';
+  $('repbar').style.width = S.rep + '%';
+  $('repbar').style.background = S.rep < 25 ? 'var(--red)' : S.rep < 50 ? 'var(--amber)' : 'var(--neon)';
+  $('done').textContent = S.done + (S.next_rank ? ' · до «' + S.next_rank.name + '»: ' + (S.next_rank.need - S.earned) + ' ₽' : '');
+  $('inbox').innerHTML = S.tickets.map(t => {
+    const live = t.seconds_left != null && (t.status === 'new' || t.status === 'open');
+    return `<div class="tk ${t.kind} ${t.status} ${t.id === SEL ? 'sel' : ''}" onclick="select('${t.id}')">
+      <div class="fr"><span class="dot"></span>${esc(t.from)} · ${KIND[t.kind]}</div>
+      <div class="ti">${esc(t.title)}</div>
+      <div class="meta"><span>${t.reward} ₽</span>${live ? `<span data-left="${t.id}">⏱ ${fmt(t.seconds_left)}</span>` : `<span class="st">${STATUS[t.status]}</span>`}</div></div>`;
+  }).join('');
+  const incidentLive = S.tickets.some(t => t.kind === 'incident' && (t.status === 'new' || t.status === 'open'));
+  $('alarm').style.display = incidentLive ? 'block' : 'none';
+  $('feed').innerHTML = S.events.slice().reverse().map(e =>
+    `<div class="ev ${e.kind}"><small>${new Date(e.t * 1000).toLocaleTimeString('ru-RU')}</small>${esc(e.text)}</div>`).join('');
+  const fresh = S.events.filter(e => e.t > lastEvT);
+  if (lastEvT) fresh.forEach(e => { if (e.kind === 'alarm') toast(e.text, ''); if (e.kind === 'promo') toast(e.text, 'promo'); });
+  if (S.events.length) lastEvT = Math.max(lastEvT, ...S.events.map(e => e.t));
+  renderTicket();
+  if (S.fired) showFired();
+}
+function toast(text, cls) {
+  const t = $('toast'); t.className = 'toast ' + cls; t.textContent = text; t.style.display = 'block';
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 6000);
+}
+function select(id) { SEL = id; render(); }
+function renderTicket() {
+  const t = S.tickets.find(x => x.id === SEL);
+  if (!t) return;
+  const live = t.status === 'new' || t.status === 'open';
+  const r = RESULT[t.id] || (t.last ? {ok: t.status === 'done', msg: t.last} : null);
+  $('ticket').innerHTML = `<div class="tp">
+    <div class="fr">${esc(t.from)} · ${KIND[t.kind]}</div>
+    <h2>${esc(t.title)}</h2>
+    <div class="reward">Оплата: ${t.reward} ₽ · статус: ${STATUS[t.status]}</div>
+    ${t.seconds_left != null && live ? `<div style="margin-top:8px">До конца атаки: <span class="timer" id="tmr">${fmt(t.seconds_left)}</span></div>` : ''}
+    <div class="body">${esc(t.body)}<br><br>Файлы задачи: <code>~/work/${t.id}/</code> — начните с <code>cat ~/work/${t.id}/README.txt</code></div>
+    <div class="acts">
+      ${t.status === 'new' ? `<button class="btn" onclick="openT('${t.id}')">▶ Взять в работу</button>` : ''}
+      ${t.status === 'open' ? `<button class="btn green" onclick="submitT('${t.id}')">✅ Сдать работу</button>
+         <button class="btn ghost" onclick="cdT('${t.id}')">📂 Открыть папку в терминале</button>` : ''}
+      ${live && !t.hint ? `<button class="btn ghost" onclick="hintT('${t.id}')">💡 Подсказка (${S.hint_price} ₽)</button>` : ''}
+    </div>
+    ${t.hint ? `<div class="hint">💡 ${esc(t.hint)}</div>` : ''}
+    ${r ? `<div class="res ${r.ok ? 'ok' : 'bad'}">${r.ok ? '✔ ' : '✖ '}${esc(r.msg)}</div>` : ''}
+    <div class="empty" style="padding:12px 0 0;font-size:12px">Неверная сдача: −100 ₽ и −5 репутации. Проверяйте результат в терминале перед сдачей.</div>
+  </div>`;
+}
+async function openT(id) {
+  const r = await post('/open/' + id); if (r.error) return toast(r.error, '');
+  S = r; render(); cdT(id);
+}
+function cdT(id) { if (WS && WS.readyState === 1) { WS.send('cd ~/work/' + id + ' && cat README.txt\r'); TERM.focus(); } }
+async function submitT(id) {
+  const r = await post('/submit/' + id);
+  if (r.error) { RESULT[id] = {ok: false, msg: r.error}; if (S) renderTicket(); return; }
+  RESULT[id] = {ok: r.passed, msg: r.message}; S = r; render();
+}
+async function hintT(id) {
+  const r = await post('/hint/' + id); if (r.error) return toast(r.error, '');
+  S = r; render();
+}
+function openShop() {
+  $('shopItems').innerHTML = S.shop.map(i => `<div class="item"><div><b>${esc(i.title)}</b><br><small>${esc(i.desc)}</small></div>
+    <button class="btn" ${S.money < i.price ? 'disabled' : ''} onclick="buy('${i.id}')">${i.price} ₽</button></div>`).join('') +
+    `<p style="color:var(--mut);font-size:13px">Баланс: ${S.money} ₽. Подсказки к тикетам покупаются в самом тикете.</p>`;
+  $('shop').style.display = 'flex';
+}
+function closeShop() { $('shop').style.display = 'none'; }
+async function buy(id) { const r = await post('/buy/' + id); if (r.error) return toast(r.error, ''); S = r; render(); openShop(); }
+function showFired() {
+  $('firedWhy').textContent = S.fired_reason || 'Репутация упала до нуля.';
+  $('firedStats').textContent = `Вы проработали до должности «${S.rank}», заработали ${S.earned} ₽, закрыли тикетов: ${S.done}.`;
+  $('fired').style.display = 'flex';
+}
+
+function startTerm() {
+  if (TERM || !window.Terminal) return;
+  TERM = new Terminal({fontFamily: 'ui-monospace,monospace', fontSize: 13, theme: {background: '#000'}, cursorBlink: true});
+  FIT = new FitAddon.FitAddon(); TERM.loadAddon(FIT); TERM.open($('term')); FIT.fit();
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  WS = new WebSocket(proto + '://' + location.host + '/term' + (CFG.token ? '?token=' + encodeURIComponent(CFG.token) : ''));
+  const sz = () => WS.readyState === 1 && WS.send(JSON.stringify({type: 'resize', cols: TERM.cols, rows: TERM.rows}));
+  WS.onopen = () => { sz(); window.addEventListener('resize', () => { FIT.fit(); sz(); }); };
+  WS.onmessage = e => TERM.write(e.data);
+  WS.onclose = () => TERM.write('\r\n\x1b[31m[соединение закрыто — обновите страницу]\x1b[0m\r\n');
+  TERM.onData(d => WS.readyState === 1 && WS.send(d));
+}
+boot();
+</script>
+</body>
+</html>
