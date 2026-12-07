@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYBERLAB X · Обучение</title>
+<!-- ARENA_CONFIG -->
+<link rel="stylesheet" href="/vendor/xterm.min.css">
+<style>
+  :root{--bg:#0d1420;--panel:#141f2e;--line:#243649;--ink:#dbe7f3;--mut:#8aa3bd;--neon:#49d0a0;--blue:#8fd0ff;--amber:#f0b44b;--red:#ff6b7a}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,Arial;background:var(--bg);color:var(--ink)}
+  header{background:#102033;border-bottom:1px solid var(--line);padding:12px 20px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:5}
+  header b{color:var(--neon);font-size:18px} header a{margin-left:auto;color:var(--blue);text-decoration:none;border:1px solid var(--line);padding:7px 12px;border-radius:8px}
+  header a:hover{background:#17293c}
+  main{max-width:1180px;margin:0 auto;padding:20px}
+  h2{color:var(--blue)} .mut{color:var(--mut)}
+  .banner{display:flex;align-items:center;gap:18px;background:linear-gradient(120deg,#13314a,#0c2235);border:1px solid var(--line);border-radius:14px;padding:18px 22px;margin-bottom:22px}
+  .banner .ico{font-size:40px} .banner h3{margin:0;color:#fff} .banner button{margin-left:auto}
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(4,1fr)}
+  @media(max-width:1000px){.grid{grid-template-columns:repeat(2,1fr)}} @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;transition:.15s;display:flex;flex-direction:column}
+  .card:hover{border-color:var(--neon);transform:translateY(-2px)}
+  .cover{height:118px;position:relative;display:flex;align-items:center;justify-content:center}
+  .cover .ic{font-size:46px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.4))}
+  .cover .ph{position:absolute;inset:0;opacity:.18;background-image:radial-gradient(circle at 20% 30%,#fff2,transparent 40%),radial-gradient(circle at 80% 70%,#fff1,transparent 45%)}
+  .card .body{padding:12px 14px;flex:1;display:flex;flex-direction:column}
+  .card h3{margin:0 0 5px;font-size:15px} .card p{margin:0;color:var(--mut);font-size:12.5px;flex:1}
+  .card .foot{margin-top:9px;font-size:12px;color:var(--amber);display:flex;justify-content:space-between}
+  .done-badge{color:var(--neon)}
+  .btn{background:#1b6ca8;color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer;font-weight:600}.btn:hover{background:#2484c7}
+  .ghost{background:#20344a}
+  .lesson .theory p{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:8px;padding:9px 12px;margin:8px 0}
+  .task{background:#17242f;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0}
+  .task code{display:block;background:#0a111b;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:8px;color:#9fe0c4;font-family:ui-monospace,monospace;white-space:pre-wrap}
+  #term{height:300px;background:#000;border:1px solid var(--line);border-radius:8px;padding:6px;margin-top:10px}
+  .opt{display:block;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:10px 12px;margin:6px 0;cursor:pointer}
+  .opt:hover{border-color:var(--blue)} .msg{margin-top:10px;font-weight:600}
+  .ok{color:var(--neon)} .bad{color:var(--red)}
+  .back{background:none;border:0;color:var(--blue);cursor:pointer;font-size:14px;padding:0;margin-bottom:10px}
+  .badge{font-size:11px;border:1px solid var(--line);border-radius:20px;padding:2px 8px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header><b>🎓 CYBERLAB X · Обучение</b>
+  <span class="mut" id="xp"></span>
+  <a href="/arena">🛡️ Арена WorldSkills →</a></header>
+<main id="app"></main>
+
+<script src="/vendor/xterm.min.js"></script>
+<script src="/vendor/xterm-addon-fit.min.js"></script>
+<script>
+const CFG = window.__ARENA__ || {};
+const app = document.getElementById('app');
+function esc(s){return (s==null?'':''+s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+async function api(p,o){const r=await fetch(p,o);return r.json();}
+
+// progress in localStorage
+function prog(){try{return JSON.parse(localStorage.getItem('clx-learn')||'{}')}catch(e){return {}}}
+function markDone(id,pts){const p=prog();p[id]=pts;try{localStorage.setItem('clx-learn',JSON.stringify(p))}catch(e){}updateXp();}
+function updateXp(){const p=prog();const xp=Object.values(p).reduce((a,b)=>a+(+b||0),0);document.getElementById('xp').textContent='XP: '+xp+' · пройдено уроков: '+Object.keys(p).length;}
+
+let TERM=null, WS=null;
+function closeTerm(){try{WS&&WS.close()}catch(e){} try{TERM&&TERM.dispose()}catch(e){} TERM=null;WS=null;}
+
+async function viewHub(){
+  closeTerm(); location.hash='';
+  const d = await api('/learn/categories');
+  let cards = d.categories.map(c=>{
+    const p=prog(); // not per-category count here, keep simple
+    return `<div class="card" onclick="viewCat('${c.id}','${esc(c.title)}')">
+      <div class="cover" style="background:linear-gradient(135deg,${c.c1},${c.c2})"><div class="ph"></div><div class="ic">${c.icon}</div></div>
+      <div class="body"><h3>${esc(c.title)}</h3><p>${esc(c.desc)}</p>
+      <div class="foot"><span>${c.lessons} уроков</span><span>Открыть →</span></div></div></div>`;
+  }).join('');
+  app.innerHTML = `
+    <div class="banner"><div class="ico">🛡️</div>
+      <div><h3>Арена WorldSkills — реальное задание</h3>
+        <div class="mut">Атакуйте сайт-мишень, защищайте сервер, сдавайте флаги. 4 модуля, 100 баллов.</div></div>
+      <button class="btn" onclick="location.href='/arena'">Перейти к заданию</button></div>
+    <h2>Категории обучения</h2><p class="mut">Выберите направление. Задания в терминале проверяются по-настоящему.</p>
+    <div class="grid">${cards}</div>`;
+  updateXp();
+}
+
+async function viewCat(cat,title){
+  closeTerm();
+  const d = await api('/learn/list?cat='+encodeURIComponent(cat));
+  const p=prog();
+  const cards = d.lessons.map(l=>`
+    <div class="card" onclick="viewLesson('${l.id}')"><div class="body">
+      <div style="display:flex;justify-content:space-between;align-items:start">
+        <h3>${esc(l.title)}</h3>${p[l.id]?'<span class="done-badge">✓</span>':''}</div>
+      <p><span class="badge">${l.kind==='quiz'?'тест':'терминал'}</span></p>
+      <div class="foot"><span>${l.points} XP</span><span>Начать →</span></div></div></div>`).join('')
+    || '<p class="mut">В этой категории уроки появятся позже.</p>';
+  app.innerHTML = `<button class="back" onclick="viewHub()">← Все категории</button>
+    <h2>${esc(title)}</h2><div class="grid">${cards}</div>`;
+}
+
+async function viewLesson(id){
+  closeTerm();
+  const l = await api('/learn/lesson/'+id);
+  if(l.error){app.innerHTML='<p class="bad">'+esc(l.error)+'</p>';return;}
+  const theory = l.theory.map(t=>`<p>${esc(t)}</p>`).join('');
+  let body;
+  if(l.kind==='quiz'){
+    body = `<div class="task"><b>❓ ${esc(l.quiz.q)}</b></div>
+      <div id="opts">${l.quiz.options.map((o,i)=>`<button class="opt" onclick="answer('${id}',${i})">${esc(o)}</button>`).join('')}</div>`;
+  } else {
+    body = `<div class="task"><b>🎯 Задание:</b> ${esc(l.task)}
+      <code>${esc(l.cmd_hint||'')}</code>
+      <div class="mut" style="font-size:12px;margin-top:6px">Выполните в терминале ниже, затем нажмите «Проверить».</div></div>
+      <div id="term"></div>
+      <div style="margin-top:10px"><button class="btn" onclick="checkLesson('${id}')">✅ Проверить</button>
+        <button class="ghost btn" onclick="viewLesson('${id}')">⟳ Сбросить терминал</button></div>`;
+  }
+  app.innerHTML = `<button class="back" onclick="viewCat('${l.cat}','Назад')">← К урокам</button>
+    <div class="lesson"><h2>${esc(l.title)} <span class="mut" style="font-size:14px">· ${l.points} XP</span></h2>
+    <div class="theory">${theory}</div>${body}<div class="msg" id="msg"></div></div>`;
+  if(l.kind!=='quiz') startTerm();
+}
+
+async function answer(id,i){
+  const r = await api('/learn/quiz/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({answer:i})});
+  const m=document.getElementById('msg'); m.innerHTML='<span class="'+(r.passed?'ok':'bad')+'">'+esc(r.message)+'</span>';
+  if(r.passed) markDone(id,r.points);
+}
+async function checkLesson(id){
+  const m=document.getElementById('msg'); m.textContent='Проверяю…';
+  const r = await api('/learn/check/'+id,{method:'POST'});
+  if(r.error){m.innerHTML='<span class="bad">'+esc(r.error)+'</span>';return;}
+  m.innerHTML='<span class="'+(r.passed?'ok':'bad')+'">'+(r.passed?'✅ ':'❌ ')+esc(r.message)+'</span>';
+  if(r.passed) markDone(id,r.points);
+}
+
+function startTerm(){
+  const host=document.getElementById('term'); if(!host||!window.Terminal){if(host)host.innerHTML='<div class="mut" style="padding:10px">Терминал недоступен.</div>';return;}
+  TERM=new Terminal({fontFamily:'ui-monospace,monospace',fontSize:13,theme:{background:'#000'},cursorBlink:true});
+  const fit=new FitAddon.FitAddon();TERM.loadAddon(fit);TERM.open(host);fit.fit();
+  const proto=location.protocol==='https:'?'wss':'ws';
+  WS=new WebSocket(proto+'://'+location.host+'/term'+(CFG.token?('?token='+encodeURIComponent(CFG.token)):''));
+  WS.onopen=()=>{const s=()=>WS.readyState===1&&WS.send(JSON.stringify({type:'resize',cols:TERM.cols,rows:TERM.rows}));s();window.addEventListener('resize',()=>{fit.fit();s();});};
+  WS.onmessage=e=>TERM.write(e.data); WS.onclose=()=>TERM&&TERM.write('\r\n\x1b[31m[соединение закрыто]\x1b[0m\r\n');
+  TERM.onData(d=>WS.readyState===1&&WS.send(d));
+}
+
+viewHub();
+</script>
+</body>
+</html>

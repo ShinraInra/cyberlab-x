@@ -40,8 +40,17 @@ WORKDIR = os.environ.get("TERM_WORKDIR", os.path.expanduser("~"))
 TOKEN = os.environ.get("TERM_TOKEN", "")
 BANNER = os.environ.get("TERM_BANNER", "CYBERLAB X — рабочая станция. Изолированная сеть, без интернета.\r\n")
 
+from .learn import router as learn_router, setup_artifacts  # noqa: E402
+
 app = FastAPI(title="CYBERLAB X terminal")
 app.mount("/vendor", StaticFiles(directory=str(Path(__file__).parent / "vendor")), name="vendor")
+app.include_router(learn_router)
+LEARN_HTML = (Path(__file__).parent / "learn.html").read_text()
+
+
+@app.on_event("startup")
+def _startup():
+    setup_artifacts()
 
 
 @app.get("/healthz")
@@ -49,10 +58,19 @@ def healthz():
     return {"status": "ok", "shell": SHELL}
 
 
-@app.get("/", response_class=HTMLResponse)
-def arena():
+def _inject(html: str) -> str:
     cfg = json.dumps({"token": TOKEN, "hospital": HOSPITAL_URL})
-    return HTMLResponse(ARENA_HTML.replace("<!-- ARENA_CONFIG -->", f"<script>window.__ARENA__={cfg};</script>"))
+    return html.replace("<!-- ARENA_CONFIG -->", f"<script>window.__ARENA__={cfg};</script>")
+
+
+@app.get("/", response_class=HTMLResponse)
+def hub():
+    return HTMLResponse(_inject(LEARN_HTML))
+
+
+@app.get("/arena", response_class=HTMLResponse)
+def arena():
+    return HTMLResponse(_inject(ARENA_HTML))
 
 
 def _set_winsize(fd: int, rows: int, cols: int) -> None:

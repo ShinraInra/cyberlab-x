@@ -7,7 +7,7 @@ USER root
 # Real utilities the player uses from the terminal. (Build needs internet ONCE,
 # on the machine that builds the image; the running container has no egress.)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      curl wget netcat-openbsd iputils-ping dnsutils less vim-tiny jq openssl \
+      curl wget netcat-openbsd iputils-ping dnsutils less vim-tiny jq openssl openssh-client \
  && rm -rf /var/lib/apt/lists/*
 
 COPY . /app/terminal
