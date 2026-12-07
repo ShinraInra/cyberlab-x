@@ -1,0 +1,150 @@
+"""Real in-browser terminal for the attacker / defender box.
+
+A WebSocket endpoint that spawns a genuine PTY running a real shell, so the
+player types real commands and runs real utilities (python3, curl, nmap, …).
+The browser side is xterm.js. Isolation is the container's job, NOT this
+process: run this ONLY inside the dedicated attacker/defender container, which
+is on the isolated lab network with no internet egress and tight resource
+limits. Never run it in the backend container (that one can reach the database).
+
+Protocol (one WebSocket):
+  client -> server : raw keystrokes as text, OR a JSON control frame
+                     {"type":"resize","cols":120,"rows":32}
+  server -> client : raw terminal output as text
+
+Auth: a shared token in the query string (?token=...) must match TERM_TOKEN,
+so a stray browser tab on the LAN cannot open a shell. One shell per socket;
+it dies with the socket.
+"""
+from __future__ import annotations
+
+import asyncio
+import fcntl
+import json
+import os
+import pty
+import signal
+import struct
+import termios
+
+from pathlib import Path
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+
+SHELL = os.environ.get("TERM_SHELL", "/bin/bash")
+HOSPITAL_URL = os.environ.get("HOSPITAL_URL", "")        # e.g. http://10.66.0.11:8070
+ARENA_HTML = (Path(__file__).parent / "arena.html").read_text()
+WORKDIR = os.environ.get("TERM_WORKDIR", os.path.expanduser("~"))
+TOKEN = os.environ.get("TERM_TOKEN", "")
+BANNER = os.environ.get("TERM_BANNER", "CYBERLAB X — рабочая станция. Изолированная сеть, без интернета.\r\n")
+
+app = FastAPI(title="CYBERLAB X terminal")
+app.mount("/vendor", StaticFiles(directory=str(Path(__file__).parent / "vendor")), name="vendor")
+
+
+@app.get("/healthz")
+def healthz():
+    return {"status": "ok", "shell": SHELL}
+
+
+@app.get("/", response_class=HTMLResponse)
+def arena():
+    cfg = json.dumps({"token": TOKEN, "hospital": HOSPITAL_URL})
+    return HTMLResponse(ARENA_HTML.replace("<!-- ARENA_CONFIG -->", f"<script>window.__ARENA__={cfg};</script>"))
+
+
+def _set_winsize(fd: int, rows: int, cols: int) -> None:
+    try:
+        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+    except Exception:
+        pass
+
+
+@app.websocket("/term")
+async def term(ws: WebSocket):
+    await ws.accept()
+    if TOKEN and ws.query_params.get("token") != TOKEN:
+        await ws.close(code=4401)
+        return
+
+    pid, fd = pty.fork()
+    if pid == 0:  # child -> become the shell
+        try:
+            os.chdir(WORKDIR)
+        except Exception:
+            pass
+        env = {
+            "TERM": "xterm-256color", "HOME": WORKDIR, "LANG": "C.UTF-8",
+            "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PS1": r"\[\e[32m\]attacker\[\e[0m\]:\w\$ ",
+        }
+        os.execvpe(SHELL, [SHELL, "--norc", "-i"], env)
+        os._exit(1)
+
+    # parent: relay master fd <-> websocket
+    _set_winsize(fd, 32, 100)
+    loop = asyncio.get_event_loop()
+    if BANNER:
+        try:
+            await ws.send_text(BANNER)
+        except Exception:
+            pass
+
+    async def pump_shell_to_ws():
+        try:
+            while True:
+                data = await loop.run_in_executor(None, _read, fd)
+                if not data:
+                    break
+                await ws.send_text(data.decode("utf-8", "replace"))
+        except Exception:
+            pass
+        finally:
+            with _suppress():
+                await ws.close()
+
+    def _read(fd_: int) -> bytes:
+        try:
+            return os.read(fd_, 65536)
+        except OSError:
+            return b""
+
+    reader = asyncio.create_task(pump_shell_to_ws())
+    try:
+        while True:
+            msg = await ws.receive_text()
+            if msg.startswith("{") and '"type"' in msg:
+                try:
+                    ctl = json.loads(msg)
+                    if ctl.get("type") == "resize":
+                        _set_winsize(fd, int(ctl.get("rows", 32)), int(ctl.get("cols", 100)))
+                        continue
+                except Exception:
+                    pass
+            os.write(fd, msg.encode("utf-8"))
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        pass
+    finally:
+        reader.cancel()
+        with _suppress():
+            os.close(fd)
+        with _suppress():
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+
+
+class _suppress:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return True
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8090")), log_level="warning")

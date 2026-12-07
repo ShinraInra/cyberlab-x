@@ -146,6 +146,10 @@ def build_db() -> None:
 
 # --------------------------------------------------------------------------- app
 app = FastAPI(title="Горбольница №7", docs_url=None, redoc_url=None)
+# Isolated lab network only: let the arena page (served from the attacker box) call /ws/*.
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 PAGE = """<!doctype html><html lang=ru><head><meta charset=utf-8><title>Горбольница №7</title>
 <style>body{{font-family:system-ui,Arial;margin:0;background:#eef3f8;color:#13304d}}
 header{{background:#1b6ca8;color:#fff;padding:14px 22px;font-size:20px}}

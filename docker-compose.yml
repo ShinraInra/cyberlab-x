@@ -123,6 +123,7 @@ services:
       HOSPITAL_DIR: /srv/hospital
     tmpfs:
       - /srv/hospital:uid=10001,gid=10001
+    ports: ["${HOSPITAL_PORT:-8070}:8070"]   # published for the player's browser; network is still internal (no egress)
     networks: { labnet: { ipv4_address: 10.66.0.11 } }
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
@@ -132,6 +133,26 @@ services:
     pids_limit: 128
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8070/healthz',timeout=2)"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  # Attacker / defender workstation: real in-browser terminal (arena UI + PTY). Isolated, no egress.
+  attacker:
+    build: ./terminal
+    image: cyberlabx-attacker:latest
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      TERM_TOKEN: ${TERM_TOKEN:-change-me-per-install}
+    ports: ["${ARENA_PORT:-8091}:8090"]      # the player opens http://<host>:8091/ (arena + terminal)
+    networks: { labnet: { ipv4_address: 10.66.0.12 } }
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8090/healthz',timeout=2)"]
       interval: 20s
       timeout: 5s
       retries: 3

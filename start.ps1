@@ -25,6 +25,8 @@ if (-not (Test-Path .env)) {
   $c = $c -replace '^LAB_CONTROL_TOKEN=.*', "LAB_CONTROL_TOKEN=$(RandStr)"
   $c = $c -replace '^POSTGRES_PASSWORD=.*', "POSTGRES_PASSWORD=$(RandStr)"
   $c = $c -replace '^ZAP_API_KEY=.*', "ZAP_API_KEY=$(RandStr)"
+  $c = $c -replace '^FLAG_SEED=.*', "FLAG_SEED=$(RandStr)"
+  $c = $c -replace '^TERM_TOKEN=.*', "TERM_TOKEN=$(RandStr)"
   $c | Set-Content .env -Encoding ascii
   Write-Host "[ok] generated .env with random secrets" -ForegroundColor Green
 }

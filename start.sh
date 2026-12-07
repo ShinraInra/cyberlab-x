@@ -53,6 +53,8 @@ ensure_env() {
   if [[ " ${PROFILES[*]-} " == *" zap "* ]]; then
     setenv ZAP_URL "http://10.66.0.60:8090"
     grep -q '^ZAP_API_KEY=.\+' .env || setenv ZAP_API_KEY "$(rand)"
+    grep -q '^FLAG_SEED=.\+' .env && ! grep -q '^FLAG_SEED=change-me' .env || setenv FLAG_SEED "$(rand)"
+    grep -q '^TERM_TOKEN=.\+' .env && ! grep -q '^TERM_TOKEN=change-me' .env || setenv TERM_TOKEN "$(rand)"
   fi
   if [[ " ${PROFILES[*]-} " == *" wazuh "* ]]; then setenv WAZUH_SYSLOG "10.66.0.70:514"; fi
 }

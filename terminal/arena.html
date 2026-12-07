@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYBERLAB X · Арена WorldSkills</title>
+<!-- ARENA_CONFIG -->
+<link rel="stylesheet" href="/vendor/xterm.min.css">
+<style>
+  :root{--bg:#0d1420;--panel:#141f2e;--line:#243649;--ink:#dbe7f3;--mut:#8aa3bd;--neon:#49d0a0;--blue:#8fd0ff;--amber:#f0b44b;--red:#ff6b7a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Arial;background:var(--bg);color:var(--ink);height:100vh;display:flex;flex-direction:column}
+  header{background:#102033;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:12px}
+  header b{color:var(--neon)} header .score{margin-left:auto;font-size:15px}
+  header .score b{color:var(--amber)}
+  main{flex:1;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);min-height:0}
+  @media(max-width:820px){main{grid-template-columns:1fr;grid-auto-rows:minmax(0,1fr)}}
+  .left{overflow:auto;border-right:1px solid var(--line);padding:12px}
+  .right{display:flex;flex-direction:column;min-height:0;background:#000}
+  .termbar{background:#102033;padding:6px 12px;font-size:12px;color:var(--mut);border-bottom:1px solid var(--line)}
+  #term{flex:1;min-height:0;padding:6px}
+  .mod{margin:10px 0 4px;color:var(--blue);font-weight:bold;border-bottom:1px solid var(--line);padding-bottom:4px}
+  .mod small{color:var(--amber)}
+  .task{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin:7px 0}
+  .task.done{border-color:var(--neon);box-shadow:inset 3px 0 0 var(--neon)}
+  .task h4{margin:0 0 4px;font-size:14px;font-weight:600}
+  .task .pts{color:var(--amber);font-weight:bold} .task .hint{color:var(--mut);font-size:12px;margin:3px 0}
+  .row{display:flex;gap:6px;margin-top:5px}
+  input,textarea{flex:1;background:#0a111b;border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:6px 8px;font-family:ui-monospace,monospace}
+  button{background:#1b6ca8;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:600}
+  button:hover{background:#2484c7} button.ghost{background:#20344a}
+  .ok{color:var(--neon)} .bad{color:var(--red)}
+  .bars{display:flex;gap:4px;margin:6px 0 2px}
+  .bar{flex:1;height:7px;background:#20344a;border-radius:4px;overflow:hidden}
+  .bar span{display:block;height:100%;background:var(--neon);width:0}
+  .msg{font-size:12px;min-height:15px;margin-top:3px}
+</style>
+</head>
+<body>
+<header>
+  <b>🛡️ CYBERLAB X</b> · Арена WorldSkills · <span style="color:var(--mut)">Горбольница №7</span>
+  <div class="score">Счёт: <b id="total">0</b> / <span id="max">100</span> <span id="elapsed" style="color:var(--mut);font-size:12px"></span></div>
+</header>
+<main>
+  <section class="left">
+    <div class="bars" id="bars"></div>
+    <div style="margin:4px 0 8px"><button class="ghost" onclick="loadScore()">Обновить ведомость</button>
+      <button class="ghost" onclick="resetGame()">Сбросить</button></div>
+    <div id="brief">Загрузка задания…</div>
+  </section>
+  <section class="right">
+    <div class="termbar">Терминал рабочей станции — настоящие команды (python3, curl, nmap…). Цель: <code id="target"></code></div>
+    <div id="term"></div>
+  </section>
+</main>
+
+<script src="/vendor/xterm.min.js"></script>
+<script src="/vendor/xterm-addon-fit.min.js"></script>
+<script>
+const CFG = window.__ARENA__ || {};
+const HOSP = CFG.hospital || (location.origin.replace(/:\d+$/, ":8070"));
+document.getElementById('target').textContent = HOSP;
+
+// ---- WorldSkills brief / submit / score ----
+async function api(path, opts){ const r = await fetch(HOSP + path, opts); return r.json(); }
+function esc(s){ return (s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+async function loadBrief(){
+  let d; try{ d = await api('/ws/brief'); }catch(e){ document.getElementById('brief').innerHTML='<span class=bad>Нет связи с мишенью '+esc(HOSP)+'</span>'; return; }
+  document.getElementById('max').textContent = d.total;
+  const el = document.getElementById('brief'); el.innerHTML='';
+  d.modules.forEach(m=>{
+    const h=document.createElement('div'); h.className='mod'; h.innerHTML=esc(m.name)+' · <small>'+m.points+' б.</small>';
+    el.appendChild(h);
+    const intro=document.createElement('div'); intro.style.cssText='color:#8aa3bd;font-size:12px;margin-bottom:4px'; intro.textContent=m.intro; el.appendChild(intro);
+    m.tasks.forEach(t=>{
+      const card=document.createElement('div'); card.className='task'; card.id='task-'+t.id;
+      let input = t.kind==='defense'
+        ? '<div class="msg" style="color:#8aa3bd">проверяется автоматически — закройте уязвимость на сервере</div>'
+        : t.kind==='report'
+          ? '<div class="row"><textarea id="in-'+t.id+'" rows="3" placeholder="Отчёт по инциденту…"></textarea></div><div class="row"><button onclick="submit(\''+t.id+'\')">Сдать отчёт</button></div>'
+          : '<div class="row"><input id="in-'+t.id+'" placeholder="'+(t.kind==='flag'?'CLX{…}':'ответ')+'"><button onclick="submit(\''+t.id+'\')">Сдать</button></div>';
+      card.innerHTML='<h4>'+esc(t.id)+'. '+esc(t.title)+' <span class="pts">'+t.points+'</span></h4>'+
+        (t.hint?'<div class="hint">💡 '+esc(t.hint)+'</div>':'')+input+'<div class="msg" id="msg-'+t.id+'"></div>';
+      el.appendChild(card);
+    });
+  });
+  loadScore();
+}
+async function submit(id){
+  const box=document.getElementById('in-'+id); const msg=document.getElementById('msg-'+id);
+  const r = await api('/ws/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:id,answer:box.value})});
+  if(r.error){ msg.innerHTML='<span class=bad>'+esc(r.error)+'</span>'; return; }
+  const good = r.correct || r.accepted;
+  msg.innerHTML='<span class="'+(good?'ok':'bad')+'">'+esc(r.message||'')+'</span>';
+  loadScore();
+}
+async function loadScore(){
+  let s; try{ s = await api('/ws/score'); }catch(e){ return; }
+  document.getElementById('total').textContent = s.total;
+  document.getElementById('elapsed').textContent = '· '+Math.floor(s.elapsed_sec/60)+'м '+(s.elapsed_sec%60)+'с';
+  const bars=document.getElementById('bars'); bars.innerHTML='';
+  s.modules.forEach(m=>{ const b=document.createElement('div'); b.className='bar'; b.title=m.name+': '+m.points+'/'+m.max;
+    const sp=document.createElement('span'); sp.style.width=(100*m.points/m.max)+'%'; b.appendChild(sp); bars.appendChild(b);
+    m.tasks.forEach(t=>{ const c=document.getElementById('task-'+t.id); if(c) c.classList.toggle('done', t.done); });
+  });
+}
+async function resetGame(){ await api('/ws/reset',{method:'POST'}); loadBrief(); }
+
+// ---- real terminal ----
+function startTerm(){
+  if(!window.Terminal){ document.getElementById('term').innerHTML='<div style="color:#8aa3bd;padding:12px">Не удалось загрузить терминал (нет доступа к CDN). Команды можно выполнять в своём терминале по сети лаборатории.</div>'; return; }
+  const term = new Terminal({fontFamily:'ui-monospace,monospace',fontSize:13,theme:{background:'#000000'},cursorBlink:true});
+  const fit = new FitAddon.FitAddon(); term.loadAddon(fit);
+  term.open(document.getElementById('term')); fit.fit();
+  const proto = location.protocol==='https:'?'wss':'ws';
+  const ws = new WebSocket(proto+'://'+location.host+'/term'+(CFG.token?('?token='+encodeURIComponent(CFG.token)):''));
+  ws.onopen=()=>{ const s=()=>ws.send(JSON.stringify({type:'resize',cols:term.cols,rows:term.rows})); s(); window.addEventListener('resize',()=>{fit.fit();s();}); };
+  ws.onmessage=e=>term.write(e.data);
+  ws.onclose=()=>term.write('\r\n\x1b[31m[соединение закрыто]\x1b[0m\r\n');
+  term.onData(d=>ws.readyState===1&&ws.send(d));
+}
+
+loadBrief(); startTerm(); setInterval(loadScore, 8000);
+</script>
+</body>
+</html>
