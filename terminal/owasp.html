@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYBERLAB X · OWASP Top 10 CTF</title>
+<!-- ARENA_CONFIG -->
+<link rel="stylesheet" href="/vendor/xterm.min.css">
+<style>
+:root{--bg:#070a10;--p:#0e141d;--p2:#131b27;--l:#223146;--ink:#dfe7f0;--mut:#8394a8;--g:#3ddc97;--r:#ff6b7a;--a:#ffb547;--b:#7cc4ff;--v:#b58cff}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,Arial}
+button,input{font:inherit;color:inherit}
+.btn{background:#1b6ca8;border:0;border-radius:7px;padding:8px 14px;color:#fff;font-weight:600;cursor:pointer}.btn:hover{filter:brightness(1.15)}
+.btn.g{background:#1d2a3b}.btn.ok{background:#178a5f}.btn.v{background:#5a3aa8}.btn.s{padding:4px 9px;font-size:12.5px}.btn:disabled{opacity:.45;cursor:default}
+input{background:#0a1019;border:1px solid var(--l);border-radius:6px;padding:7px 9px}
+.mut{color:var(--mut)}.mono{font-family:ui-monospace,Consolas,monospace}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 50px}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.hero{border:1px solid #2a4a6b;border-radius:14px;padding:22px;background:linear-gradient(100deg,#0c2033,#0b0f16)}
+.hero h1{margin:4px 0 6px;font-size:28px}.kick{letter-spacing:.2em;font-size:12px;color:var(--b)}
+.prog{height:9px;background:#15202f;border-radius:5px;overflow:hidden;flex:1;min-width:160px}.prog i{display:block;height:100%;background:linear-gradient(90deg,#178a5f,#3ddc97)}
+.sc{font:800 22px ui-monospace,monospace}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ch{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:13px 15px}
+.ch.done{border-color:#1c6b4a;background:#0c1d16}
+.ch .h{display:flex;align-items:center;gap:8px}.ch .own{font:700 11px ui-monospace,monospace;background:#16324a;color:var(--b);border-radius:4px;padding:1px 6px}
+.ch.done .own{background:#123d2c;color:var(--g)}.ch .pts{margin-left:auto;font-weight:700;color:var(--a)}
+.ch h3{margin:6px 0 4px;font-size:16px}
+.start{font-size:12.5px}.start code{background:#0a1019;border:1px solid var(--l);border-radius:4px;padding:1px 5px;word-break:break-all}
+.hint{margin-top:8px;font-size:13px;color:#ffe3ad;background:#2a2008;border:1px solid #5a4510;border-radius:7px;padding:7px 9px}
+.row{display:flex;gap:6px;margin-top:9px}.row input{flex:1}
+.msg{min-height:16px;font-size:12.5px;margin-top:4px}
+.card{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:16px;margin-bottom:12px}
+#term{height:300px;background:#000;border-radius:8px;padding:6px;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid var(--l);padding:5px 7px;text-align:left}th{color:var(--mut)}
+.tabs{display:flex;gap:6px;margin:10px 0}.tabs button{background:#13202f;border:1px solid var(--l);border-radius:8px;padding:6px 12px;cursor:pointer;color:#b8c6d6}.tabs button.on{background:#18263a;color:#fff;box-shadow:inset 0 -2px var(--b)}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div id="lobby">
+  <div class="hero"><div class="kick">CYBERLAB X · WORLDSKILLS · CTF</div>
+    <h1>OWASP Top 10 — Горбольница №7</h1>
+    <div style="max-width:720px;color:#c9d5e2">Десять заданий по десяти категориям OWASP Top 10 (2021). У каждого на учебном сайте больницы спрятан флаг <code>CLX{…}</code>.
+      Эксплуатируйте уязвимость внутри лаборатории, забирайте флаг и сдавайте его здесь. Сложные задачи дороже.</div>
+    <div class="tabs"><button class="on" onclick="pick('training',this)">Тренировка (подсказки по запросу)</button><button onclick="pick('exam',this)">Экзамен (без подсказок, на время)</button></div>
+    <div class="mut" id="mdesc" style="margin:0 0 10px">Тренировка: можно открыть намёк к любому заданию, но он стоит 40% его баллов. Ошибки не штрафуются.</div>
+    <button class="btn" onclick="start()">Начать</button></div>
+  <div class="card" id="sb"></div>
+</div>
+
+<div id="game" style="display:none">
+  <div class="top"><b style="letter-spacing:.1em">OWASP TOP 10 CTF</b><span class="chip mut" id="modec"></span>
+    <div class="prog"><i id="pbar"></i></div><span class="sc" id="score">0</span><span class="mut">/ <span id="tot"></span></span>
+    <span class="mut" id="timer"></span><button class="btn g s" onclick="finish()">Завершить</button></div>
+  <div class="card" style="padding:10px 14px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Сдать флаг:</b>
+    <input id="flag" class="mono" placeholder="CLX{...}" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter')submitFlag()"><button class="btn ok" onclick="submitFlag()">Проверить</button>
+    <span class="msg" id="fm" style="margin:0"></span></div></div>
+  <div class="grid" id="chs"></div>
+  <div class="card"><div style="display:flex;align-items:center;gap:10px"><b>Рабочая станция</b><span class="mut">настоящий терминал: curl, python3, grep…</span></div><div id="term"></div></div>
+</div>
+</div>
+
+<script src="/vendor/xterm.min.js"></script>
+<script src="/vendor/xterm-addon-fit.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>(s==null?'':''+s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CFG=window.__ARENA__||{};
+let S=null,MODE='training',POLL=null,TERM=false;
+async function api(p,o){const r=await fetch('/owasp'+p,o);const j=await r.json().catch(()=>({}));if(!r.ok)j.error=j.error||r.status;return j}
+const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+function pick(m,el){MODE=m;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===el));
+  $('mdesc').textContent=m==='exam'?'Экзамен: подсказок нет, где искать — не показывается, пока не решите. За неверный флаг −2 балла. Время засекается, результат идёт в таблицу рекордов.':'Тренировка: можно открыть намёк к любому заданию, но он стоит 40% его баллов. Ошибки не штрафуются.'}
+async function boot(){const s=await api('/state'); if(s.active&&!s.finished){S=s;MODE=s.mode;enter()}else{drawSB(s.scoreboard||[])}}
+function drawSB(sb){$('sb').innerHTML='<b>Таблица рекордов</b>'+(sb.length?`<table style="margin-top:8px"><tr><th>Когда</th><th>Режим</th><th>Решено</th><th>Баллы</th><th>Время</th><th>Подсказок</th></tr>
+  ${sb.map(e=>`<tr><td class="mut">${new Date(e.t*1000).toLocaleString('ru-RU')}</td><td>${e.mode==='exam'?'экзамен':'тренировка'}</td><td>${e.solved}/10</td><td><b>${e.score}</b></td><td>${Math.floor(e.sec/60)}м ${e.sec%60}с</td><td>${e.hints}</td></tr>`).join('')}</table>`:'<div class="mut" style="margin-top:6px">Пока никто не проходил. Будьте первым.</div>')}
+async function start(){if(S&&!S.finished&&!confirm('Начать заново? Текущий прогресс сбросится.'))return;S=await post('/start',{mode:MODE});enter()}
+function enter(){$('lobby').style.display='none';$('game').style.display='';$('tot').textContent=S.total;draw();startTerm();clearInterval(POLL);POLL=setInterval(async()=>{if($('timer'))tick()},1000)}
+function tick(){if(!S||S.finished)return;const sec=Math.floor(Date.now()/1000-S.started);$('timer').textContent=Math.floor(sec/60)+'м '+String(sec%60).padStart(2,'0')+'с'}
+function draw(){$('modec').textContent=S.mode==='exam'?'режим экзамена':'тренировка';$('score').textContent=S.score;
+  $('pbar').style.width=(100*Object.keys(S.solved).length/S.challenges.length)+'%';
+  $('chs').innerHTML=S.challenges.map(ch=>{const done=S.solved[ch.id]!=null;
+    return `<div class="ch ${done?'done':''}"><div class="h"><span class="own">${ch.owasp}</span><span style="font-weight:700">${esc(ch.title)}</span><span class="pts">${done?'✓ ':''}${ch.points} б.</span></div>
+      ${ch.start?`<div class="start mut">Начать: <code>${esc(ch.start)}</code></div>`:(S.mode==='exam'?'<div class="start mut">где искать — после решения</div>':'')}
+      ${ch.hint?`<div class="hint">💡 ${esc(ch.hint)}</div>`:''}
+      ${(!done&&ch.hint_available&&!ch.hint)?`<button class="btn v s" style="margin-top:8px" onclick="hint('${ch.id}')">Намёк (−${Math.round(ch.points*0.4)} б.)</button>`:''}
+      ${done?`<div class="mut" style="margin-top:6px;font-size:12px">решено за ${Math.floor(S.solved[ch.id]/60)}м ${Math.round(S.solved[ch.id]%60)}с</div>`:''}</div>`}).join('');}
+async function hint(id){if(!confirm('Открыть намёк? Задание будет стоить на 40% меньше.'))return;S=await post('/hint',{id});draw()}
+async function submitFlag(){const v=$('flag').value.trim();if(!v)return;const r=await post('/submit',{flag:v});
+  if(r.error){$('fm').innerHTML='<span style="color:var(--r)">'+esc(r.error)+'</span>';return}
+  $('fm').innerHTML=`<span style="color:${r.ok?'var(--g)':'var(--r)'}">${esc(r.message)}</span>`; if(r.ok)$('flag').value=''; S=Object.assign(S,r); draw();
+  if(S.finished){clearInterval(POLL);setTimeout(()=>{alert('Все 10 заданий решены! Итог: '+S.score+' / '+S.total);finish()},300)}}
+async function finish(){const r=await post('/finish');clearInterval(POLL);S=r;$('game').style.display='none';$('lobby').style.display='';drawSB(r.scoreboard||[]);
+  $('lobby').scrollIntoView();window.scrollTo(0,0)}
+function startTerm(){if(TERM||!window.Terminal)return;TERM=true;
+  const term=new Terminal({fontFamily:'ui-monospace,Consolas,monospace',fontSize:13,theme:{background:'#000000'},cursorBlink:true});
+  const fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open($('term'));fit.fit();
+  const ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/term'+(CFG.token?('?token='+encodeURIComponent(CFG.token)):''));
+  ws.onopen=()=>{const s=()=>ws.send(JSON.stringify({type:'resize',cols:term.cols,rows:term.rows}));s();window.addEventListener('resize',()=>{fit.fit();s()})};
+  ws.onmessage=e=>term.write(e.data);ws.onclose=()=>term.write('\r\n\x1b[31m[соединение закрыто]\x1b[0m\r\n');term.onData(d=>ws.readyState===1&&ws.send(d))}
+boot();
+</script>
+</body>
+</html>

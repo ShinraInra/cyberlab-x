@@ -442,8 +442,10 @@ def admin(request: Request):
 
 
 from .worldskills import router as ws_router  # noqa: E402  (after FLAGS/PUBLIC/app are defined)
+from .ctf import router as ctf_router  # noqa: E402
 
 app.include_router(ws_router)
+app.include_router(ctf_router)
 
 
 @app.on_event("startup")
