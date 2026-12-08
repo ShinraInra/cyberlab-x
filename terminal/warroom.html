@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYBERLAB X · War Room</title>
+<!-- ARENA_CONFIG -->
+<link rel="stylesheet" href="/vendor/xterm.min.css">
+<style>
+:root{--bg:#06080d;--panel:#0d131d;--panel2:#121b28;--line:#1f2d3f;--ink:#dce6f2;--mut:#7d92a9;
+  --green:#3ddc97;--red:#ff4d5e;--amber:#ffb547;--blue:#79c3ff;--violet:#b58cff}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,Arial;overflow:hidden}
+button,select,input,textarea{font:inherit}
+.btn{background:#1b6ca8;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer}
+.btn:hover{filter:brightness(1.15)}.btn.ghost{background:#1a2738}.btn.red{background:#a51f30}.btn.green{background:#178a5f}
+.screen{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 30%,#2a0a12 0,#06080d 65%);overflow:auto;padding:20px;align-items:flex-start}
+.screen .box{margin:auto}
+.screen .box{width:min(760px,96vw);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px}
+.screen h1{margin:0;font-size:28px;letter-spacing:.04em}.screen h1 span{color:var(--red)}
+.screen p,.screen li{color:#b9c8d8;line-height:1.55}
+.mono{font-family:ui-monospace,Consolas,monospace}
+#game{display:none;height:100%;grid-template-rows:auto auto 1fr}
+.top{display:flex;align-items:center;gap:18px;padding:10px 16px;background:#0a0f17;border-bottom:1px solid var(--line)}
+.top .t{font-weight:800;letter-spacing:.12em}.live{color:var(--red);font-weight:700;letter-spacing:.1em;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.35}}
+.big{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.kv{display:flex;flex-direction:column;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.kv b{font-size:18px;color:var(--ink);text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
+.sp{flex:1}
+.hosts{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);background:#080c13}
+.h{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.h .n{font-family:ui-monospace,monospace;font-size:13px;font-weight:700}
+.h .r{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h .s{margin-top:5px;font-size:11px;font-weight:800;letter-spacing:.08em}
+.ONLINE .s{color:var(--green)}.WARNING .s{color:var(--amber)}.ISOLATED .s{color:var(--blue)}
+.DOWN .s{color:#ff8a95}.COMPROMISED{border-color:var(--red);background:#22090f}.COMPROMISED .s{color:var(--red);animation:blink 1s infinite}
+.DOWN{border-color:#5a2530}.ISOLATED{border-style:dashed}
+.main{display:grid;grid-template-columns:340px 1fr 340px;min-height:0}
+.col{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.col h3{margin:0;padding:9px 14px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);border-bottom:1px solid var(--line)}
+.scroll{overflow:auto;min-height:0;flex:1}
+.m{padding:8px 14px;border-bottom:1px solid #141f2c;font-size:13.5px;line-height:1.4}
+.m .w{font-size:11px;color:var(--mut)}.m .w b{color:var(--ink)}
+.m.alarm{background:#1d070c}.m.alarm .w b{color:var(--red)}.m.ceo{background:#1d1607}.m.ceo .w b{color:var(--amber)}
+.m.info .w b{color:var(--blue)}.m.end{background:#0b2018}
+.termwrap{flex:1;min-height:0;background:#000;padding:6px}#term{height:100%}
+.pane{padding:12px 14px}
+.pane label{display:block;font-size:12px;color:var(--mut);margin:9px 0 3px}
+.pane input,.pane select,.pane textarea{width:100%;background:#0a111b;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:7px 9px}
+.obj{font-size:13px;line-height:1.6;color:#b9c8d8;padding-left:18px;margin:6px 0}
+.warn{font-size:12px;color:var(--mut);margin-top:6px}
+/* debrief */
+#debrief .box{width:min(980px,96vw)}
+.end-title{font-size:30px;font-weight:800}.end-hidden{color:#ffd76a}.end-success{color:var(--green)}.end-partial{color:var(--amber)}.end-fail,.end-ransom{color:var(--red)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+.row{display:flex;justify-content:space-between;font-size:13.5px;padding:3px 0;border-bottom:1px dashed #1e2b3b}
+.row b{color:var(--green)}.row b.z{color:var(--red)}
+.tl{font-size:12.5px;max-height:260px;overflow:auto}.tl div{padding:2px 0}.tl .c{color:var(--mut);margin-right:6px}
+.tl .p{color:var(--blue)}
+ul.mk li{color:#ffb3bb;font-size:13.5px;margin:4px 0}
+@media(max-width:1200px){.hosts{grid-template-columns:repeat(4,1fr)}.main{grid-template-columns:280px 1fr 300px}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="screen" id="brief"><div class="box">
+  <div class="mono" style="color:var(--red);letter-spacing:.2em;font-size:12px">СЦЕНАРИЙ 01 · УЧЕБНАЯ СИМУЛЯЦИЯ</div>
+  <h1>CYBER WAR ROOM: <span>03:17 — ШИФРОВАЛЬЩИК</span></h1>
+  <p>Ночь. Вы — дежурный руководитель ИБ в компании <b>МедТехСервис</b>, которая обслуживает больницу.
+     SOC поднял тревогу: файлы на сервере массово превращаются в <code>.locked</code>.</p>
+  <ul>
+    <li>Инфраструктура <b>живая</b>: пока вы думаете, шифровальщик распространяется по сети на соседние серверы.</li>
+    <li>Противник <b>реагирует</b>: если оставить ему лазейку, он вернётся и запустит заражение снова.</li>
+    <li>Каждая минута простоя сервисов стоит компании денег. Директор и сотрудники пишут в чат.</li>
+    <li>Работать — только в настоящем терминале: <code>infra help</code>, <code>cat</code>, <code>grep</code>, <code>sha256sum</code>, <code>tar</code>…</li>
+    <li>У сценария несколько концовок. Есть и скрытая — за идеальную работу.</li>
+  </ul>
+  <p class="warn">Всё происходит внутри изолированной лаборатории на выдуманных данных. «Шифровальщик» — учебная имитация, он не выходит за пределы папки ~/infra.</p>
+  <div style="display:flex;gap:10px;margin-top:14px">
+    <button class="btn red" onclick="begin()">▶ Принять дежурство (полный экран)</button>
+    <button class="btn ghost" id="resumeBtn" style="display:none" onclick="enter()">Вернуться к инциденту</button>
+    <a class="btn ghost" href="/" style="margin-left:auto;text-decoration:none">← Обучение</a>
+  </div>
+</div></div>
+
+<div class="screen" id="debrief" style="display:none"><div class="box">
+  <div class="mono" style="color:var(--mut);letter-spacing:.2em;font-size:12px">POST-INCIDENT WAR ROOM · РАЗБОР</div>
+  <div class="end-title" id="endTitle"></div>
+  <p id="endText"></p>
+  <div style="display:flex;gap:26px;flex-wrap:wrap">
+    <div class="kv">Оценка<b id="endScore"></b></div><div class="kv">Убыток компании<b id="endDamage"></b></div>
+    <div class="kv">Длительность<b id="endDur"></b></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h4>Баллы</h4><div id="endPts"></div></div>
+    <div class="card"><h4>Что пошло не так</h4><ul class="mk" id="endMk"></ul></div>
+    <div class="card" style="grid-column:1/-1"><h4>Хронология: события и ваши действия</h4><div class="tl mono" id="endTl"></div></div>
+  </div>
+  <div style="display:flex;gap:10px;margin-top:16px">
+    <button class="btn red" onclick="restart()">↻ Пройти сценарий заново</button>
+    <a class="btn ghost" href="/" style="text-decoration:none">← В обучение</a>
+  </div>
+</div></div>
+
+<div id="game">
+  <div class="top">
+    <span class="t">CYBER WAR ROOM</span><span class="live">● INCIDENT ACTIVE</span>
+    <div class="kv">Время в компании<b id="clk"></b></div>
+    <span class="sp"></span>
+    <div class="kv">Убыток<b id="dmg" style="color:var(--amber)"></b></div>
+    <div class="kv" style="align-items:flex-end">До совещания у директора<span class="big" id="left" style="color:var(--red)"></span></div>
+    <button class="btn ghost" onclick="fs()" title="Полный экран">⛶</button>
+  </div>
+  <div class="hosts" id="hosts"></div>
+  <div class="main">
+    <div class="col"><h3>📨 Входящие сообщения</h3><div class="scroll" id="feed"></div></div>
+    <div class="col"><h3>🖥 Терминал · консоль администратора</h3><div class="termwrap"><div id="term"></div></div></div>
+    <div class="col" style="border-right:0"><div class="scroll">
+      <h3>🎯 Задачи дежурного</h3>
+      <div class="pane"><ol class="obj">
+        <li>Сдержать: не дать заражению распространиться.</li>
+        <li>Устранить угрозу и закрыть путь, которым пришёл противник.</li>
+        <li>Восстановить данные из <b>исправной</b> резервной копии.</li>
+        <li>Вернуть сервисы в работу.</li>
+        <li>Доложить директору.</li></ol>
+        <div class="warn">Начните с <span class="mono">infra status</span> и <span class="mono">cat ~/infra/README.txt</span>.</div>
+      </div>
+      <h3>📞 Доклад директору</h3>
+      <div class="pane">
+        <label>С какого компьютера всё началось (хост)</label><input id="rHost" placeholder="например, xx-yyy-00">
+        <label>Какая учётная запись скомпрометирована</label><input id="rAcc" placeholder="логин">
+        <label>Как противник проник в сеть</label>
+        <select id="rVec"><option value="">— выберите —</option><option value="phishing">Фишинговое письмо с вложением</option>
+          <option value="vpn">Уязвимость VPN</option><option value="usb">Заражённая флешка</option><option value="bruteforce">Подбор пароля к RDP</option></select>
+        <label>Комментарий (что сделано, что потеряно)</label><textarea id="rNote" rows="3"></textarea>
+        <div style="margin-top:9px"><button class="btn" onclick="sendReport()">📤 Отправить доклад</button> <span class="warn" id="rSaved"></span></div>
+      </div>
+      <h3>⚖ Решения</h3>
+      <div class="pane">
+        <button class="btn green" style="width:100%" onclick="finish()">✅ Инцидент закрыт — к разбору</button>
+        <button class="btn red" style="width:100%;margin-top:8px" onclick="payRansom()">💰 Заплатить выкуп 4 BTC</button>
+        <div class="warn">Решения необратимы. Таймер закончится — разбор начнётся автоматически.</div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<script src="/vendor/xterm.min.js"></script>
+<script src="/vendor/xterm-addon-fit.min.js"></script>
+<script>
+const CFG = window.__ARENA__ || {};
+const $ = id => document.getElementById(id);
+const esc = s => (s == null ? '' : '' + s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S = null, TERM = null, WS = null, FIT = null, POLL = null, seen = 0;
+async function api(p, o) { const r = await fetch('/warroom' + p, o); const j = await r.json().catch(() => ({})); if (!r.ok) j.error = j.error || r.status; return j; }
+const post = (p, b) => api(p, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b || {})});
+const rub = n => Math.round(n).toLocaleString('ru-RU') + ' ₽';
+const mmss = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+const LABEL = {ONLINE: 'ONLINE', WARNING: 'WARNING', ISOLATED: 'ИЗОЛИРОВАН', DOWN: 'НЕДОСТУПЕН', COMPROMISED: 'ЗАРАЖЁН'};
+
+async function boot() {
+  const s = await api('/state');
+  if (s.started && !s.ending) { $('resumeBtn').style.display = ''; S = s; }
+  if (s.started && s.ending) { S = s; $('brief').style.display = 'none'; showDebrief(); }
+}
+async function begin() {
+  if (S && !S.ending && !confirm('Начать сценарий заново? Текущий инцидент будет сброшен.')) return;
+  S = await post('/start'); seen = 0; enter();
+}
+function enter() {
+  $('brief').style.display = 'none'; $('debrief').style.display = 'none'; $('game').style.display = 'grid';
+  fs(true); startTerm(); render(); clearInterval(POLL); POLL = setInterval(poll, 2500);
+}
+function fs(on) { const e = document.documentElement;
+  if (on === true) { if (!document.fullscreenElement && e.requestFullscreen) e.requestFullscreen().catch(() => {}); return; }
+  document.fullscreenElement ? document.exitFullscreen() : e.requestFullscreen && e.requestFullscreen().catch(() => {}); }
+document.addEventListener('fullscreenchange', () => setTimeout(() => FIT && FIT.fit(), 150));
+async function poll() { const s = await api('/state'); if (s.started) { S = s; render(); } }
+function render() {
+  if (!S) return;
+  $('clk').textContent = S.clock; $('dmg').textContent = rub(S.damage); $('left').textContent = mmss(S.left);
+  $('hosts').innerHTML = S.hosts.map(h => `<div class="h ${h.status}" title="${esc(h.role)}">
+    <div class="n">${esc(h.id)}</div><div class="r">${esc(h.service || h.role)}</div><div class="s">${LABEL[h.status]}</div></div>`).join('');
+  const f = $('feed'), atBottom = f.scrollTop + f.clientHeight >= f.scrollHeight - 30;
+  f.innerHTML = S.events.map(e => `<div class="m ${e.kind}"><div class="w">${e.clock} — <b>${esc(e.who)}</b></div>${esc(e.text)}</div>`).join('');
+  if (atBottom || S.events.length > seen) f.scrollTop = f.scrollHeight;
+  seen = S.events.length;
+  if (S.report && !$('rHost').value) { $('rHost').value = S.report.host; $('rAcc').value = S.report.account; $('rVec').value = S.report.vector; $('rNote').value = S.report.note || ''; }
+  if (S.ending) { clearInterval(POLL); setTimeout(showDebrief, 800); }
+}
+async function sendReport() {
+  const r = await post('/report', {host: $('rHost').value, account: $('rAcc').value, vector: $('rVec').value, note: $('rNote').value});
+  if (r.error) return alert(r.error); S = r; render(); $('rSaved').textContent = 'отправлено';
+}
+async function finish() {
+  if (!confirm('Закрыть инцидент и перейти к разбору? Оценка будет по текущему состоянию инфраструктуры.')) return;
+  S = await post('/finish'); render();
+}
+async function payRansom() {
+  if (!confirm('Перевести 4 BTC группе ShadowByte? Это необратимо.')) return;
+  S = await post('/ransom'); render();
+}
+function showDebrief() {
+  const e = S.ending; if (!e) return;
+  $('game').style.display = 'none'; $('debrief').style.display = 'flex';
+  $('endTitle').textContent = e.title; $('endTitle').className = 'end-title end-' + e.id;
+  $('endText').textContent = e.text; $('endScore').textContent = e.score + ' / 100';
+  $('endDamage').textContent = rub(e.damage); $('endDur').textContent = mmss(e.duration);
+  $('endPts').innerHTML = Object.entries(e.points).map(([k, v]) => `<div class="row"><span>${esc(k)}</span><b class="${v ? '' : 'z'}">${v}</b></div>`).join('');
+  $('endMk').innerHTML = e.mistakes.length ? e.mistakes.map(m => `<li>${esc(m)}</li>`).join('') : '<li style="color:var(--green)">Ошибок нет. Образцовая работа.</li>';
+  const tl = S.events.map(x => ({c: x.clock, t: x.t, h: `<b>${esc(x.who)}</b>: ${esc(x.text)}`, p: false}))
+    .concat(S.actions.map(a => ({c: a.clock, h: '▶ ' + esc(a.a), p: true})));
+  tl.sort((a, b) => a.c < b.c ? -1 : a.c > b.c ? 1 : 0);
+  $('endTl').innerHTML = tl.map(x => `<div class="${x.p ? 'p' : ''}"><span class="c">${x.c}</span>${x.h}</div>`).join('');
+}
+function restart() { S = null; $('debrief').style.display = 'none'; $('brief').style.display = 'flex'; }
+function startTerm() {
+  if (TERM || !window.Terminal) return;
+  TERM = new Terminal({fontFamily: 'ui-monospace,Consolas,monospace', fontSize: 13, theme: {background: '#000'}, cursorBlink: true});
+  FIT = new FitAddon.FitAddon(); TERM.loadAddon(FIT); TERM.open($('term')); FIT.fit();
+  WS = new WebSocket((location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/term' + (CFG.token ? '?token=' + encodeURIComponent(CFG.token) : ''));
+  const sz = () => WS.readyState === 1 && WS.send(JSON.stringify({type: 'resize', cols: TERM.cols, rows: TERM.rows}));
+  WS.onopen = () => { sz(); WS.send('cd ~/infra && infra status\r'); window.addEventListener('resize', () => { FIT.fit(); sz(); }); };
+  WS.onmessage = e => TERM.write(e.data);
+  WS.onclose = () => TERM.write('\r\n\x1b[31m[соединение закрыто — обновите страницу]\x1b[0m\r\n');
+  TERM.onData(d => WS.readyState === 1 && WS.send(d));
+}
+boot();
+</script>
+</body>
+</html>

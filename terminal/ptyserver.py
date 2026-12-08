@@ -42,13 +42,16 @@ BANNER = os.environ.get("TERM_BANNER", "CYBERLAB X — рабочая станц
 
 from .learn import router as learn_router, setup_artifacts  # noqa: E402
 from .career import router as career_router  # noqa: E402
+from .warroom import router as warroom_router  # noqa: E402
 
 app = FastAPI(title="CYBERLAB X terminal")
 app.mount("/vendor", StaticFiles(directory=str(Path(__file__).parent / "vendor")), name="vendor")
 app.include_router(learn_router)
 app.include_router(career_router)
+app.include_router(warroom_router)
 LEARN_HTML = (Path(__file__).parent / "learn.html").read_text()
 CAREER_HTML = (Path(__file__).parent / "career.html").read_text()
+WARROOM_HTML = (Path(__file__).parent / "warroom.html").read_text()
 
 
 @app.on_event("startup")
@@ -74,6 +77,11 @@ def hub():
 @app.get("/career", response_class=HTMLResponse)
 def career_page():
     return HTMLResponse(_inject(CAREER_HTML))
+
+
+@app.get("/warroom", response_class=HTMLResponse)
+def warroom_page():
+    return HTMLResponse(_inject(WARROOM_HTML))
 
 
 @app.get("/arena", response_class=HTMLResponse)
@@ -103,7 +111,7 @@ async def term(ws: WebSocket):
             pass
         env = {
             "TERM": "xterm-256color", "HOME": WORKDIR, "LANG": "C.UTF-8",
-            "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PATH": WORKDIR + "/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             "PS1": r"\[\e[32m\]attacker\[\e[0m\]:\w\$ ",
         }
         os.execvpe(SHELL, [SHELL, "--norc", "-i"], env)
