@@ -59,7 +59,7 @@
 <script>
 const CFG = window.__ARENA__ || {};
 const HOSP = CFG.hospital || (location.origin.replace(/:\d+$/, ":8070"));
-document.getElementById('target').textContent = HOSP;
+document.getElementById('target').textContent = 'http://hospital:8070 (или 10.66.0.11:8070) — из терминала; в браузере: ' + HOSP;
 
 // ---- WorldSkills brief / submit / score ----
 async function api(path, opts){ const r = await fetch(HOSP + path, opts); return r.json(); }
