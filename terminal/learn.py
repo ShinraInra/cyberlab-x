@@ -304,7 +304,9 @@ def check(lid: str):
     if not l or "check" not in l:
         return JSONResponse({"error": "Для этого урока нет проверки в терминале"}, status_code=400)
     try:
-        r = subprocess.run(["bash", "-lc", l["check"]], cwd=str(HOME), timeout=15,
+        # on Windows (local mode) "bash" could resolve to the WSL launcher in System32 - use Git Bash explicitly
+        bash = os.environ.get("TERM_SHELL", "bash") if os.name == "nt" else "bash"
+        r = subprocess.run([bash, "-lc", l["check"]], cwd=str(HOME), timeout=15,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                            env={**os.environ, "HOME": str(HOME)})
         passed = r.returncode == 0

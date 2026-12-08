@@ -19,13 +19,17 @@ it dies with the socket.
 from __future__ import annotations
 
 import asyncio
-import fcntl
 import json
 import os
-import pty
+import shutil
 import signal
 import struct
-import termios
+
+IS_WIN = os.name == "nt"
+if not IS_WIN:
+    import fcntl
+    import pty
+    import termios
 
 from pathlib import Path
 
@@ -33,7 +37,19 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-SHELL = os.environ.get("TERM_SHELL", "/bin/bash")
+def _default_shell() -> str:
+    if not IS_WIN:
+        return "/bin/bash"
+    # Windows local mode: prefer Git Bash (grep, sed, awk, tar, sha256sum, curl, nano), else PowerShell
+    for c in (os.environ.get("ProgramFiles", r"C:\Program Files") + r"\Git\bin\bash.exe",
+              os.environ.get("LOCALAPPDATA", "") + r"\Programs\Git\bin\bash.exe"):
+        if c and os.path.exists(c):
+            return c
+    return shutil.which("powershell.exe") or "powershell.exe"
+
+
+SHELL = os.environ.get("TERM_SHELL") or _default_shell()
+LOCAL_MODE = os.environ.get("LOCAL_MODE") == "1"     # no Docker: the target is 127.0.0.1:8070, not hospital:8070
 HOSPITAL_URL = os.environ.get("HOSPITAL_URL", "")        # e.g. http://10.66.0.11:8070
 ARENA_HTML = (Path(__file__).parent / "arena.html").read_text()
 WORKDIR = os.environ.get("TERM_WORKDIR", os.path.expanduser("~"))
@@ -100,6 +116,8 @@ NAV = ("<style>html{margin-top:40px!important;height:calc(100% - 40px)!important
 def _inject(html: str) -> str:
     cfg = json.dumps({"token": TOKEN, "hospital": HOSPITAL_URL})
     html = html.replace("<!-- ARENA_CONFIG -->", f"<script>window.__ARENA__={cfg};</script>")
+    if LOCAL_MODE:
+        html = html.replace("hospital:8070", "127.0.0.1:8070").replace("10.66.0.11:8070", "127.0.0.1:8070")
     i = html.find("<body")
     if i >= 0:
         j = html.find(">", i) + 1
@@ -171,6 +189,10 @@ async def term(ws: WebSocket):
         await ws.close(code=4401)
         return
 
+    if IS_WIN:
+        await _term_windows(ws)
+        return
+
     pid, fd = pty.fork()
     if pid == 0:  # child -> become the shell
         try:
@@ -239,6 +261,67 @@ async def term(ws: WebSocket):
             os.waitpid(pid, 0)
 
 
+async def _term_windows(ws: WebSocket):
+    """Windows local mode: a ConPTY shell via pywinpty (Git Bash if installed, else PowerShell)."""
+    try:
+        from winpty import PtyProcess
+    except ImportError:
+        await ws.send_text("Нет модуля pywinpty: запустите start-local.ps1 заново (он его установит).\r\n")
+        await ws.close()
+        return
+    env = dict(os.environ)
+    env.update({"HOME": WORKDIR, "TERM": "xterm-256color", "LANG": "C.UTF-8", "CHERE_INVOKING": "1",
+                "PS1": r"\[\e[32m\]player\[\e[0m\]:\w\$ "})
+    argv = [SHELL, "--login", "-i"] if SHELL.lower().endswith("bash.exe") else [SHELL, "-NoLogo"]
+    proc = PtyProcess.spawn(argv, cwd=WORKDIR, env=env, dimensions=(32, 100))
+    loop = asyncio.get_event_loop()
+    if BANNER:
+        with _suppress():
+            await ws.send_text(BANNER)
+
+    def _rd():
+        try:
+            return proc.read(65536)
+        except Exception:
+            return ""
+
+    async def pump():
+        try:
+            while True:
+                data = await loop.run_in_executor(None, _rd)
+                if not data:
+                    if not proc.isalive():
+                        break
+                    await asyncio.sleep(0.02)
+                    continue
+                await ws.send_text(data)
+        except Exception:
+            pass
+        finally:
+            with _suppress():
+                await ws.close()
+
+    reader = asyncio.create_task(pump())
+    try:
+        while True:
+            msg = await ws.receive_text()
+            if msg.startswith("{") and '"type"' in msg:
+                try:
+                    ctl = json.loads(msg)
+                    if ctl.get("type") == "resize":
+                        proc.setwinsize(int(ctl.get("rows", 32)), int(ctl.get("cols", 100)))
+                        continue
+                except Exception:
+                    pass
+            proc.write(msg)
+    except Exception:
+        pass
+    finally:
+        reader.cancel()
+        with _suppress():
+            proc.terminate(force=True)
+
+
 class _suppress:
     def __enter__(self):
         return self
@@ -249,4 +332,4 @@ class _suppress:
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8090")), log_level="warning")
+    uvicorn.run(app, host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", "8090")), log_level="warning")

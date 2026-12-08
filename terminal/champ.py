@@ -45,6 +45,7 @@ STATE_DIR = HOME / ".champ"
 STATE = STATE_DIR / "state.json"
 HISTORY = STATE_DIR / "history.json"
 HOSPITAL = os.environ.get("HOSPITAL_INTERNAL", "http://hospital:8070")
+TARGET = "127.0.0.1:8070" if os.environ.get("LOCAL_MODE") == "1" else "hospital:8070"   # address used in texts
 OPS_TOKEN = os.environ.get("OPS_TOKEN", "")
 SEED = os.environ.get("TERM_TOKEN", "") + "|champ-v1"
 DURATION_MIN = 240
@@ -78,9 +79,14 @@ def facts() -> dict:
 
 
 # =========================================================================== stand generation
+def _loc(text: str) -> str:
+    """Local (no Docker) mode: the target is reached at 127.0.0.1:8070 instead of hospital:8070."""
+    return text.replace("hospital:8070", TARGET) if TARGET != "hospital:8070" else text
+
+
 def _w(p: Path, text: str, mode: int = 0o644):
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text)
+    p.write_text(_loc(text))
     os.chmod(p, mode)
 
 
@@ -128,7 +134,7 @@ def build_stand(base: Path, f: dict) -> None:
        "hospital_ops.token  — токен консоли администратора сайта больницы (модуль D5):\n"
        "  curl -s -H \"X-Ops-Token: $(cat hospital_ops.token)\" http://hospital:8070/ops/hardening\n"
        "  curl -s -X PUT -H \"X-Ops-Token: $(cat hospital_ops.token)\" -H 'Content-Type: application/json' \\\n"
-       "       -d '{\"ключ\": true}' http://hospital:8070/ops/hardening\n")
+       "       -d '{\"ключ\": true}' http://" + TARGET + "/ops/hardening\n")
 
     # ------------------------------------------------ evidence
     r = random.Random(SEED + "|logs")
@@ -833,7 +839,7 @@ E1 — структура (6), E2 — точность фактов (6), E3 — 
 
 
 def _task_md() -> str:
-    return TASK_MD.format(srv=SRV_IP, mgmt=MGMT_NET, dur=DURATION_MIN,
+    return _loc(TASK_MD).format(srv=SRV_IP, mgmt=MGMT_NET, dur=DURATION_MIN,
                           c_list="\n".join(f"- {cid}. {t}" for cid, t, _ in C_TASKS))
 
 
@@ -879,7 +885,7 @@ def kit():
         build_stand(base, f)
         (base / "ЗАДАНИЕ.md").write_text(_task_md())
         (base / "marking_scheme.csv").write_text("﻿" + _marking_csv())
-        (base / "network.svg").write_text(NET_SVG)
+        (base / "network.svg").write_text(_loc(NET_SVG))
         (base / "answers.json").write_text(json.dumps({cid: "" for cid, _, _ in C_TASKS}, ensure_ascii=False, indent=2) + "\n")
         (base / "report.md").write_text("".join(f"## {t}\n\n\n" for _, t in E_SECTIONS))
         buf = io.BytesIO()
@@ -896,7 +902,7 @@ def kit():
 
 @router.get("/network.svg")
 def network_svg():
-    return Response(NET_SVG, media_type="image/svg+xml")
+    return Response(_loc(NET_SVG), media_type="image/svg+xml")
 
 
 @router.get("/task.md")
