@@ -345,6 +345,193 @@ def _check_r1():
     return True, "Отчёт принят руководством."
 
 
+# ---- more sysadmin work
+def _setup_s6():
+    d = _d_("s6"); d.mkdir(parents=True, exist_ok=True)
+    (d / "data").mkdir(exist_ok=True)
+    (d / "data" / "patients.csv").write_text("id,name\n1,Иванов\n2,Петрова\n")
+    (d / "README.txt").write_text(
+        "Бэкапов базы нет вообще. Нужно:\n"
+        "  1) скрипт ~/work/s6/backup.sh (исполняемый), который упаковывает ~/work/s6/data\n"
+        "     в ~/work/s6/backups/data-ДАТА.tar.gz (дата через $(date +%F));\n"
+        "  2) запустить его один раз;\n"
+        "  3) строку расписания cron «каждый день в 03:00» записать в ~/work/s6/crontab.txt\n")
+
+
+def _check_s6():
+    d = _d_("s6"); sc = d / "backup.sh"
+    if not sc.exists():
+        return False, "Нет скрипта ~/work/s6/backup.sh."
+    if not os.access(sc, os.X_OK):
+        return False, "Скрипт не исполняемый (chmod +x)."
+    arcs = list((d / "backups").glob("data-*.tar.gz")) if (d / "backups").exists() else []
+    if not arcs:
+        return False, "Не вижу архива ~/work/s6/backups/data-ДАТА.tar.gz — скрипт запускали?"
+    try:
+        with tarfile.open(arcs[-1], "r:gz") as t:
+            if not any(m.name.endswith("patients.csv") for m in t.getmembers()):
+                return False, "В архиве нет patients.csv."
+    except Exception:
+        return False, "Архив повреждён."
+    cron = [l.split() for l in _read(d / "crontab.txt").splitlines() if l.strip() and not l.startswith("#")]
+    if not any(len(f) >= 6 and f[0] == "0" and f[1] == "3" and f[2:5] == ["*", "*", "*"] and "backup.sh" in " ".join(f[5:]) for f in cron):
+        return False, "Строка cron неверна. Формат: минута час день месяц день_недели команда."
+    return True, "Бэкап работает и стоит в расписании на 03:00."
+
+
+def _setup_s7():
+    import subprocess
+    d = _d_("s7"); d.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "4",
+                    "-subj", "/CN=portal.medtech.lab", "-keyout", str(d / "portal.key"),
+                    "-out", str(d / "portal.crt")], capture_output=True, timeout=30)
+    os.chmod(d / "portal.key", 0o600)
+    (d / "README.txt").write_text(
+        "Клиенты жалуются: «скоро сайт будет небезопасным». Проверь сертификат\n"
+        "~/work/s7/portal.crt: до какой даты он действует? Дату (ГГГГ-ММ-ДД) запиши\n"
+        "в ~/work/s7/answer.txt\n")
+
+
+def _check_s7():
+    import datetime, subprocess
+    out = subprocess.run(["openssl", "x509", "-enddate", "-noout", "-in", str(_d_("s7") / "portal.crt")],
+                         capture_output=True, text=True).stdout.strip().split("=", 1)[-1]
+    try:
+        end = datetime.datetime.strptime(" ".join(out.split()[:-1]), "%b %d %H:%M:%S %Y").date()
+    except Exception:
+        return False, "Сертификат не читается — откройте тикет заново."
+    a = _read(_d_("s7") / "answer.txt")
+    if end.isoformat() in a or end.strftime("%d.%m.%Y") in a:
+        return True, f"Верно: сертификат истекает {end.isoformat()} — пора продлевать."
+    return False, "Дата не совпадает. openssl x509 -enddate -noout -in portal.crt"
+
+
+def _setup_s8():
+    d = _d_("s8"); d.mkdir(parents=True, exist_ok=True)
+    (d / "passwd").write_text(
+        "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\n"
+        "www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\npostgres:x:111:118::/var/lib/postgresql:/bin/bash\n"
+        "sysbackup:x:0:0:backup service:/var/backups:/bin/bash\nanalyst:x:1000:1000:Analyst:/home/analyst:/bin/bash\n"
+        "anna:x:1001:1001:Anna:/home/anna:/bin/bash\n")
+    (d / "README.txt").write_text(
+        "Аудит: в копии /etc/passwd сервера (~/work/s8/passwd) есть «лишний» суперпользователь —\n"
+        "кроме root, у кого-то uid 0. Это классический бэкдор. Имя учётки запиши в ~/work/s8/answer.txt\n")
+
+
+def _check_s8():
+    a = _read(_d_("s8") / "answer.txt").split()
+    if "sysbackup" in a and "root" not in a:
+        return True, "Верно: sysbackup с uid 0 — скрытый root. Блокируем и расследуем."
+    if "root" in a:
+        return False, "root и должен иметь uid 0. Нужен ДРУГОЙ пользователь с uid 0."
+    return False, "Не то. awk -F: '$3==0' passwd"
+
+
+# ---- more incidents
+def _setup_i4():
+    d = _d_("i4"); shutil.rmtree(d, ignore_errors=True)
+    share, bk = d / "share", d / "backup"
+    share.mkdir(parents=True); bk.mkdir()
+    docs = {"договор_поставки.txt": "Договор №44 на поставку томографа.\n",
+            "график_смен.txt": "Пн: Иванов, Вт: Петрова, Ср: Сидоров\n",
+            "прайс.txt": "МРТ — 6500, КТ — 4200, УЗИ — 1800\n"}
+    for n, t in docs.items():
+        (bk / n).write_text(t)
+        (share / (n + ".locked")).write_bytes(bytes(b ^ 0x5A for b in t.encode()))
+    (share / "КАК_ВЕРНУТЬ_ФАЙЛЫ.txt").write_text(f"Ваши файлы зашифрованы {HACKERS}. Платите 2 BTC.\n")
+    (d / "ps.txt").write_text(
+        "USER   PID  %CPU COMMAND\nroot     1   0.0 /sbin/init\nwww-data 812 0.3 nginx: worker process\n"
+        "postgres 903 1.1 postgres: writer\nanalyst 4410 97.8 /tmp/.cache/kworker_upd --encrypt /srv/share\n"
+        "analyst 4501 0.0 bash\n")
+    (d / "README.txt").write_text(
+        f"⚠ ИНЦИДЕНТ. Шифровальщик {HACKERS} в общей папке ~/work/i4/share.\n"
+        "Выкуп НЕ платим. Нужно:\n  1) найти процесс-шифровальщик в ~/work/i4/ps.txt и записать его путь в ~/work/i4/answer.txt;\n"
+        "  2) восстановить документы из ~/work/i4/backup в share и удалить *.locked и записку.\n")
+
+
+def _check_i4():
+    d = _d_("i4")
+    if "/tmp/.cache/kworker_upd" not in _read(d / "answer.txt"):
+        return False, "Не указан путь процесса-шифровальщика (смотри, кто ест 97% CPU)."
+    left = list((d / "share").glob("*.locked")) + list((d / "share").glob("КАК_ВЕРНУТЬ*"))
+    if left:
+        return False, "В share остались зашифрованные файлы или записка вымогателей."
+    for f in (d / "backup").iterdir():
+        if _read(d / "share" / f.name) != _read(f):
+            return False, f"Документ {f.name} не восстановлен из бэкапа."
+    return True, "Шифровальщик найден, документы восстановлены из бэкапа. Выкуп не понадобился."
+
+
+def _setup_i5():
+    d = _d_("i5"); d.mkdir(parents=True, exist_ok=True)
+    (d / "mail.eml").write_text(
+        "Return-Path: <noreply@medtech-pay.example>\nReceived: from mx.medtech-pay.example ([203.0.113.77])\n"
+        "From: =?utf-8?b?0JHRg9GF0LPQsNC70YLQtdGA0LjRjw==?= <buh@medtech.lab>\nReply-To: buh-office@medtech-pay.example\n"
+        "To: all@medtech.lab\nSubject: Срочно: подтвердите данные для зарплаты\n"
+        "Content-Type: text/html; charset=utf-8\n\n"
+        "<p>Коллеги, до 18:00 подтвердите карту, иначе зарплата не придёт.</p>\n"
+        "<p><a href=\"http://login.medtech-pay.example/salary?id=all\">https://portal.medtech.lab/salary</a></p>\n")
+    (d / "README.txt").write_text(
+        f"⚠ ИНЦИДЕНТ. {HACKERS} разослали всем письмо «от бухгалтерии» (~/work/i5/mail.eml).\n"
+        "Наш настоящий домен — medtech.lab. Найди поддельный домен злоумышленников\n"
+        "и запиши его в ~/work/i5/dns_blocklist.txt. Свой домен не блокируй!\n")
+
+
+def _check_i5():
+    b = _read(_d_("i5") / "dns_blocklist.txt")
+    lines = [l.strip().lower() for l in b.splitlines() if l.strip()]
+    if any(l == "medtech.lab" or l.endswith(".medtech.lab") for l in lines):
+        return False, "Ты заблокировал собственный домен компании — почта встала!"
+    if any("medtech-pay.example" in l for l in lines):
+        return True, "Фишинговый домен medtech-pay.example заблокирован. Ссылка маскировалась под portal.medtech.lab."
+    return False, "Поддельный домен не найден. Смотри Return-Path, Reply-To и реальный href ссылки."
+
+
+# ---- second case: changed grades in a school e-journal (fictional)
+def _setup_d2():
+    d = _d_("d2"); d.mkdir(parents=True, exist_ok=True)
+    (d / "journal_app.log").write_text(
+        "2026-12-07 08:15:02 LOGIN ok user=petrova ip=10.30.0.12\n"
+        "2026-12-07 08:20:40 GRADE student=student_v3 subject=math 3->3 by=petrova\n"
+        "2026-12-07 16:02:10 LOGOUT user=petrova\n"
+        "2026-12-07 23:39:51 LOGIN fail user=petrova ip=10.30.1.55\n"
+        "2026-12-07 23:41:07 LOGIN ok user=petrova ip=10.30.1.55\n"
+        "2026-12-07 23:42:30 GRADE student=student_v3 subject=math 2->5 by=petrova\n"
+        "2026-12-07 23:42:51 GRADE student=student_v3 subject=physics 3->5 by=petrova\n"
+        "2026-12-07 23:43:15 GRADE student=student_v3 subject=history 2->5 by=petrova\n"
+        "2026-12-07 23:44:02 LOGOUT user=petrova\n")
+    (d / "hr_note.txt").write_text("Петрова Е.А. (учитель математики) в отпуске с 05.12 по 15.12, за городом.\n")
+    (d / "wifi_dhcp.log").write_text(
+        "2026-12-07 18:10:12 DHCPACK on 10.30.1.55 to 7c:2a:31:9e:10:04\n"
+        "2026-12-07 23:30:44 DHCPACK on 10.30.1.55 to 3c:91:0a:44:5f:e2\n")
+    (d / "radius.log").write_text(
+        "2026-12-07 18:10:09 Auth OK user=guard_night mac=7c:2a:31:9e:10:04 ssid=School-Staff\n"
+        "2026-12-07 23:30:41 Auth OK user=student_v3 mac=3c:91:0a:44:5f:e2 ssid=School-Students\n")
+    (d / "README.txt").write_text(
+        "🔎 РАССЛЕДОВАНИЕ №2 (учебное, данные выдуманы). В электронном дневнике ночью\n"
+        "исправили оценки — от имени учителя, который в отпуске. Логи школьной сети:\n"
+        "  journal_app.log  — входы и изменения в дневнике\n"
+        "  wifi_dhcp.log    — какой IP какому устройству (MAC) выдан\n"
+        "  radius.log       — под какой учёткой устройство вошло в Wi-Fi\n"
+        "Запиши в ~/work/d2/answer.txt MAC-адрес устройства и учётную запись Wi-Fi.\n"
+        "(И подумай для отчёта: как мог утечь пароль учителя?)\n")
+
+
+def _check_d2():
+    a = _read(_d_("d2") / "answer.txt").lower()
+    if "7c:2a:31:9e:10:04" in a or "guard_night" in a:
+        return False, "Охранник получал этот IP в 18:10 — до атаки адрес сменил владельца в 23:30."
+    mac, acct = "3c:91:0a:44:5f:e2" in a, "student_v3" in a
+    if mac and acct:
+        return True, ("Дело раскрыто: 23:41 вход под petrova с 10.30.1.55 → MAC 3c:91:0a:44:5f:e2 → Wi-Fi учётка "
+                      "student_v3, тот самый ученик, чьи оценки «исправлены». Пароль учителя меняем, включаем 2FA.")
+    if acct:
+        return False, "Учётка верная — добавь MAC-адрес устройства."
+    if mac:
+        return False, "MAC верный — теперь найди, под какой учёткой оно вошло в Wi-Fi (radius.log)."
+    return False, "Начни с ночного входа petrova в journal_app.log: какой IP?"
+
+
 # =========================================================================== ticket catalogue
 TICKETS = {
     "s1": {"kind": "admin", "from": "HR · Ольга", "title": "Доступ для нового сотрудника",
@@ -375,6 +562,30 @@ TICKETS = {
            "reward": 800, "setup": _setup_r1, "check": _check_r1, "requires": "i1",
            "body": "Опиши, что произошло ночью с SSH, и что ты сделал.",
            "hint": "nano ~/work/r1/report.md — три раздела ##, IP атакующего, что заблокировано."},
+    "s6": {"kind": "admin", "from": "Главврач", "title": "Бэкапов базы нет вообще!",
+           "reward": 600, "setup": _setup_s6, "check": _check_s6, "requires": "s4",
+           "body": "Настрой резервное копирование данных и поставь его в расписание (cron).",
+           "hint": "printf '#!/bin/bash\\nmkdir -p ~/work/s6/backups\\ntar czf ~/work/s6/backups/data-$(date +%F).tar.gz -C ~/work/s6 data\\n' > backup.sh; chmod +x backup.sh; ./backup.sh; echo '0 3 * * * ~/work/s6/backup.sh' > crontab.txt"},
+    "s7": {"kind": "admin", "from": "Поддержка", "title": "Сертификат сайта скоро истечёт?",
+           "reward": 450, "setup": _setup_s7, "check": _check_s7, "requires": "s5",
+           "body": "Проверь срок действия TLS-сертификата портала.",
+           "hint": "openssl x509 -enddate -noout -in ~/work/s7/portal.crt  (переведи в ГГГГ-ММ-ДД)"},
+    "s8": {"kind": "admin", "from": "Аудит · Сергей", "title": "Лишний суперпользователь",
+           "reward": 500, "setup": _setup_s8, "check": _check_s8, "requires": "s2",
+           "body": "В копии /etc/passwd найди скрытого root.",
+           "hint": "awk -F: '$3==0 {print $1}' ~/work/s8/passwd"},
+    "d2": {"kind": "detective", "from": "Клиент · Гимназия №3", "title": "Кто исправил оценки в дневнике?",
+           "reward": 2500, "setup": _setup_d2, "check": _check_d2, "requires": "d1",
+           "body": "Ночью оценки поменяли от имени учителя в отпуске. Найди устройство и учётку.",
+           "hint": "grep 'LOGIN ok' journal_app.log → IP и время; wifi_dhcp.log → MAC на это время; radius.log → учётка."},
+    "i4": {"kind": "incident", "from": "🚨 SOC-алерт", "title": f"{HACKERS}: шифровальщик в общей папке",
+           "reward": 1500, "setup": _setup_i4, "check": _check_i4,
+           "body": "Файлы стали *.locked, лежит записка с требованием выкупа.",
+           "hint": "sort -k3 -n ps.txt | tail -1; cp backup/* share/; rm share/*.locked share/КАК_ВЕРНУТЬ*"},
+    "i5": {"kind": "incident", "from": "🚨 SOC-алерт", "title": f"{HACKERS}: фишинг «от бухгалтерии»",
+           "reward": 1200, "setup": _setup_i5, "check": _check_i5,
+           "body": "Всем пришло письмо про зарплату. Найди и заблокируй фишинговый домен.",
+           "hint": "grep -iE 'return-path|reply-to|href' ~/work/i5/mail.eml"},
     "i1": {"kind": "incident", "from": "🚨 SOC-алерт", "title": f"{HACKERS}: перебор паролей SSH",
            "reward": 1200, "setup": _setup_i1, "check": _check_i1,
            "body": "Сотни неудачных входов. Найди атакующего и заблокируй.",
@@ -389,7 +600,7 @@ TICKETS = {
            "hint": "grep -rlE 'eval|base64_decode|system\\(' ~/work/i3/www"},
 }
 INITIAL = ["s1", "s2", "s3", "s4", "s5", "d1"]
-INCIDENT_POOL = ["i1", "i2", "i3"]
+INCIDENT_POOL = ["i1", "i2", "i3", "i4", "i5"]
 
 
 # =========================================================================== state
@@ -410,6 +621,7 @@ def _new_state(name: str) -> dict:
             "earned": 0, "started": _now(), "fired": False, "fired_reason": "",
             "tickets": {t: {"status": "new", "created": _now()} for t in INITIAL},
             "next_incident_at": _now() + random.randint(INC_MIN, INC_MAX),
+            "incident_order": random.sample(INCIDENT_POOL, len(INCIDENT_POOL)),
             "events": [{"t": _now(), "kind": "info",
                         "text": f"Добро пожаловать в {COMPANY}! Разбери входящие тикеты."}]}
 
@@ -454,7 +666,7 @@ def _tick(s: dict) -> None:
             _rep(s, -30)
             s["next_incident_at"] = now + random.randint(INC_MIN, INC_MAX)
     active = any(TICKETS[t]["kind"] == "incident" and v["status"] in ("new", "open") for t, v in s["tickets"].items())
-    pool = [t for t in INCIDENT_POOL if t not in s["tickets"]]
+    pool = [t for t in s.get("incident_order", INCIDENT_POOL) if t not in s["tickets"]]
     if not active and pool and s.get("next_incident_at") and now >= s["next_incident_at"]:
         tid = pool[0]
         s["tickets"][tid] = {"status": "new", "created": now, "deadline": now + INCIDENT_DEADLINE}

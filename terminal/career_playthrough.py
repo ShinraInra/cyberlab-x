@@ -46,6 +46,14 @@ SOLVE = {
     "i1": "grep Failed ~/work/i1/auth.log | awk '{print $(NF-3)}' | sort | uniq -c | sort -n | tail -1 | awk '{print $2}' > ~/work/i1/blocklist.txt",
     "i2": "grep -i union ~/work/i2/access.log | head -1 | awk '{split($7,a,\"?\"); print $1, a[1]}' > ~/work/i2/answer.txt",
     "i3": "f=$(grep -rlE 'eval|base64_decode' ~/work/i3/www) && mv $f ~/work/i3/quarantine/",
+    "s6": "cd ~/work/s6 && printf '#!/bin/bash\\nmkdir -p ~/work/s6/backups\\ntar czf ~/work/s6/backups/data-$(date +%%F).tar.gz -C ~/work/s6 data\\n' > backup.sh && chmod +x backup.sh && ./backup.sh && echo '0 3 * * * ~/work/s6/backup.sh' > crontab.txt",
+    "s7": "cd ~/work/s7 && date -d \"$(openssl x509 -enddate -noout -in portal.crt | cut -d= -f2)\" +%F > answer.txt",
+    "s8": "awk -F: '$3==0 && $1!=\"root\" {print $1}' ~/work/s8/passwd > ~/work/s8/answer.txt",
+    "d2": "cd ~/work/d2 && ip=$(grep 'LOGIN ok' journal_app.log | tail -1 | grep -o 'ip=[0-9.]*' | cut -d= -f2) && "
+          "mac=$(grep \"$ip\" wifi_dhcp.log | tail -1 | awk '{print $NF}') && "
+          "u=$(grep \"$mac\" radius.log | grep -o 'user=[a-z0-9_]*' | cut -d= -f2) && echo \"$mac $u\" > answer.txt",
+    "i4": "cd ~/work/i4 && sort -k3 -n ps.txt | tail -1 | awk '{print $4}' > answer.txt && cp backup/* share/ && rm share/*.locked share/КАК_ВЕРНУТЬ*",
+    "i5": "grep -oiE 'https?://[^/\"]+' ~/work/i5/mail.eml | sed -E 's#https?://##' | grep -v 'medtech.lab$' | sed -E 's/^[a-z]+\\.//' | sort -u > ~/work/i5/dns_blocklist.txt",
     "r1": "cat > ~/work/r1/report.md <<'E'\n# Инцидент: перебор паролей SSH\n## Хронология\n03:00–03:46 сотни неудачных входов на srv с одного адреса; в 03:50 адрес заблокирован.\n"
           "## Индикаторы\nIP 198.51.100.23, пользователи root/admin/postgres/oracle, sshd Failed password.\n"
           "## Меры\nIP внесён в блок-лист, вход по паролю будет отключён (только ключи), включим fail2ban и оповещения SOC.\nE",
@@ -67,7 +75,7 @@ check("wrong answer rejected", not r["passed"] and "nginx" in r["message"], r.ge
 check("wrong answer costs 100 and 5 rep", r["money"] == 400 and r["rep"] == 45)
 
 # solve admin + detective
-for tid in ["s1", "s2", "s3", "s4", "s5", "d1"]:
+for tid in ["s1", "s2", "s3", "s4", "s5", "d1", "s6", "s7", "s8", "d2"]:
     c.post(f"/open/{tid}")
     sh(SOLVE[tid])
     r = c.post(f"/submit/{tid}").json()
@@ -78,11 +86,15 @@ st = c.get("/state").json()
 check("rank promoted", st["rank"] != "Стажёр", st["rank"])
 
 # incidents spawn immediately with delay 0
-for tid in ["i1", "i2", "i3"]:
+seen = []
+for _ in range(5):
     st = c.get("/state").json()
     inc = [t for t in st["tickets"] if t["kind"] == "incident" and t["status"] in ("new", "open")]
-    check(f"incident {tid} spawned with deadline", inc and inc[0]["id"] == tid and inc[0]["seconds_left"] > 0,
-          [t["id"] for t in inc])
+    tid = inc[0]["id"] if inc else None
+    check(f"incident {tid} spawned with deadline", len(inc) == 1 and inc[0]["seconds_left"] > 0, [t["id"] for t in inc])
+    if not tid:
+        break
+    seen.append(tid)
     c.post(f"/open/{tid}")
     sh(SOLVE[tid])
     r = c.post(f"/submit/{tid}").json()
@@ -91,6 +103,7 @@ for tid in ["i1", "i2", "i3"]:
         st = c.get("/state").json()
         check("report r1 unlocked after i1", any(t["id"] == "r1" for t in st["tickets"]))
 
+check("all 5 incident types happened", sorted(seen) == ["i1", "i2", "i3", "i4", "i5"], seen)
 c.post("/open/r1"); sh(SOLVE["r1"])
 r = c.post("/submit/r1").json()
 check("r1 report accepted", r.get("passed"), r.get("message"))
