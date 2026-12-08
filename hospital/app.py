@@ -157,7 +157,7 @@ nav a{{color:#1b6ca8;margin-right:14px;text-decoration:none}} main{{padding:22px
 .card{{background:#fff;border:1px solid #d6e2ee;border-radius:10px;padding:16px;margin:12px 0}}
 input,select{{padding:7px;border:1px solid #bcd;border-radius:6px;margin:4px 0}}
 button{{background:#1b6ca8;color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer}}
-small{{color:#6b86a3}}</style></head><body><header>🏥 Городская больница №7 <small style="color:#cfe3f4">учебный стенд</small></header>
+small{{color:#6b86a3}}</style></head><body><header><img src="/static/logo.webp" alt="" style="height:30px;vertical-align:middle;border-radius:6px;margin-right:8px">Городская больница №7 <small style="color:#cfe3f4">учебный стенд</small></header>
 <nav style="padding:10px 22px;background:#fff;border-bottom:1px solid #d6e2ee">
 <a href="/">Главная</a><a href="/doctors">Врачи</a><a href="/appointment">Запись</a>
 <a href="/portal">Кабинет пациента</a><a href="/admin">Администрация</a></nav><main>{body}</main>
@@ -327,6 +327,11 @@ def backup(request: Request):
     if h["backup_removed"] or not f.exists():
         return PlainTextResponse("not found", status_code=404)
     return PlainTextResponse(f.read_text())
+
+
+@app.get("/static/logo.webp")
+def logo():
+    return Response((Path(__file__).parent / "static" / "logo.webp").read_bytes(), media_type="image/webp")
 
 
 @app.get("/static/scans/chest-xray.png")

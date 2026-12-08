@@ -40,7 +40,11 @@ button,select,input,textarea{font:inherit}
 .col{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
 .col h3{margin:0;padding:9px 14px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);border-bottom:1px solid var(--line)}
 .scroll{overflow:auto;min-height:0;flex:1}
-.m{padding:8px 14px;border-bottom:1px solid #141f2c;font-size:13.5px;line-height:1.4}
+.m{padding:8px 12px;border-bottom:1px solid #141f2c;font-size:13.5px;line-height:1.4;display:grid;grid-template-columns:34px 1fr;gap:9px;align-items:start}
+.m .av{width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid var(--line);background:#0a111b}
+.m.alarm .av{border-color:var(--red)}.m.ceo .av{border-color:var(--amber)}
+#brief{background:linear-gradient(180deg,rgba(6,8,13,.55),rgba(6,8,13,.95) 70%),url('/img/banner-warroom.webp') center/cover}
+.endimg{width:100%;max-height:200px;object-fit:cover;border-radius:12px;border:1px solid var(--line);margin:10px 0 4px;display:none}
 .m .w{font-size:11px;color:var(--mut)}.m .w b{color:var(--ink)}
 .m.alarm{background:#1d070c}.m.alarm .w b{color:var(--red)}.m.ceo{background:#1d1607}.m.ceo .w b{color:var(--amber)}
 .m.info .w b{color:var(--blue)}.m.end{background:#0b2018}
@@ -88,7 +92,7 @@ ul.mk li{color:#ffb3bb;font-size:13.5px;margin:4px 0}
 
 <div class="screen" id="debrief" style="display:none"><div class="box">
   <div class="mono" style="color:var(--mut);letter-spacing:.2em;font-size:12px">POST-INCIDENT WAR ROOM · РАЗБОР</div>
-  <div class="end-title" id="endTitle"></div>
+  <img class="endimg" id="endImg" alt=""><div class="end-title" id="endTitle"></div>
   <p id="endText"></p>
   <div style="display:flex;gap:26px;flex-wrap:wrap">
     <div class="kv">Оценка<b id="endScore"></b></div><div class="kv">Убыток компании<b id="endDamage"></b></div>
@@ -159,6 +163,14 @@ async function api(p, o) { const r = await fetch('/warroom' + p, o); const j = a
 const post = (p, b) => api(p, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b || {})});
 const rub = n => Math.round(n).toLocaleString('ru-RU') + ' ₽';
 const mmss = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+function avatar(who) {
+  if (/^CEO/.test(who)) return '/img/ava-ceo.webp';
+  if (/SOC|IT Support/.test(who)) return '/img/ava-soc.webp';
+  if (/ShadowByte/.test(who)) return '/img/logo-shadowbyte.webp';
+  if (who === 'SYSTEM') return '/img/logo-medtech.webp';
+  return '/img/ava-employee.webp';
+}
+const END_IMG = {hidden: 'end-hidden', success: 'end-success', fail: 'end-fail', ransom: 'end-ransom'};
 const LABEL = {ONLINE: 'ONLINE', WARNING: 'WARNING', ISOLATED: 'ИЗОЛИРОВАН', DOWN: 'НЕДОСТУПЕН', COMPROMISED: 'ЗАРАЖЁН'};
 
 async function boot() {
@@ -185,7 +197,7 @@ function render() {
   $('hosts').innerHTML = S.hosts.map(h => `<div class="h ${h.status}" title="${esc(h.role)}">
     <div class="n">${esc(h.id)}</div><div class="r">${esc(h.service || h.role)}</div><div class="s">${LABEL[h.status]}</div></div>`).join('');
   const f = $('feed'), atBottom = f.scrollTop + f.clientHeight >= f.scrollHeight - 30;
-  f.innerHTML = S.events.map(e => `<div class="m ${e.kind}"><div class="w">${e.clock} — <b>${esc(e.who)}</b></div>${esc(e.text)}</div>`).join('');
+  f.innerHTML = S.events.map(e => `<div class="m ${e.kind}"><img class="av" src="${avatar(e.who)}" alt=""><div><div class="w">${e.clock} — <b>${esc(e.who)}</b></div>${esc(e.text)}</div></div>`).join('');
   if (atBottom || S.events.length > seen) f.scrollTop = f.scrollHeight;
   seen = S.events.length;
   if (S.report && !$('rHost').value) { $('rHost').value = S.report.host; $('rAcc').value = S.report.account; $('rVec').value = S.report.vector; $('rNote').value = S.report.note || ''; }
@@ -206,6 +218,7 @@ async function payRansom() {
 function showDebrief() {
   const e = S.ending; if (!e) return;
   $('game').style.display = 'none'; $('debrief').style.display = 'flex';
+  const im = $('endImg'); if (END_IMG[e.id]) { im.src = '/img/' + END_IMG[e.id] + '.webp'; im.style.display = 'block'; } else im.style.display = 'none';
   $('endTitle').textContent = e.title; $('endTitle').className = 'end-title end-' + e.id;
   $('endText').textContent = e.text; $('endScore').textContent = e.score + ' / 100';
   $('endDamage').textContent = rub(e.damage); $('endDur').textContent = mmss(e.duration);

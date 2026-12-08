@@ -22,7 +22,10 @@ button{font:inherit;cursor:pointer}
 .screen h1{margin:0 0 6px;font-size:26px}.screen p{color:var(--mut);line-height:1.5}
 .screen input{width:100%;padding:11px 12px;border-radius:8px;border:1px solid var(--line);background:#0a111b;color:var(--ink);font-size:15px;margin:10px 0 16px}
 .screen ul{color:var(--mut);padding-left:18px;line-height:1.6;font-size:14px}
-#fired .box{border-color:var(--red);text-align:center}#fired h1{color:var(--red);font-size:34px}
+#fired .box{border-color:var(--red);text-align:center}
+#startScr{background:linear-gradient(180deg,rgba(7,11,18,.5),rgba(7,11,18,.95) 75%),url('/img/banner-career.webp') center/cover}
+.hero{width:100%;max-height:220px;object-fit:cover;border-radius:10px;border:1px solid var(--line);margin-bottom:12px}
+.tk .fr img{width:16px;height:16px;border-radius:50%;vertical-align:-3px;margin-right:4px}#fired h1{color:var(--red);font-size:34px}
 /* ---------- layout */
 #game{display:none;height:100%;grid-template-rows:52px 1fr;}
 .top{display:flex;align-items:center;gap:18px;padding:0 16px;background:#0b1320;border-bottom:1px solid var(--line)}
@@ -96,6 +99,7 @@ button{font:inherit;cursor:pointer}
 </div></div>
 
 <div class="screen" id="fired" style="display:none"><div class="box">
+  <img class="hero" src="/img/end-fail.webp" alt="">
   <h1>ВЫ УВОЛЕНЫ</h1>
   <p id="firedWhy"></p><p id="firedStats"></p>
   <button class="btn red" onclick="newCareer()">Начать новую карьеру</button>
@@ -103,7 +107,7 @@ button{font:inherit;cursor:pointer}
 
 <div id="game">
   <div class="top">
-    <span class="logo">CYBERLAB X</span><span class="co" id="co"></span>
+    <img src="/img/logo-medtech.webp" alt="" style="height:30px;border-radius:6px"><span class="logo">CYBERLAB X</span><span class="co" id="co"></span>
     <div class="stat">Должность<b id="rank"></b></div>
     <div class="stat">Зарплата<b id="money"></b></div>
     <div class="stat">Репутация<b id="rep"></b><div class="repbar"><i id="repbar"></i></div></div>
@@ -202,7 +206,7 @@ function render() {
   $('inbox').innerHTML = S.tickets.map(t => {
     const live = t.seconds_left != null && (t.status === 'new' || t.status === 'open');
     return `<div class="tk ${t.kind} ${t.status} ${t.id === SEL ? 'sel' : ''}" onclick="select('${t.id}')">
-      <div class="fr"><span class="dot"></span>${esc(t.from)} · ${KIND[t.kind]}</div>
+      <div class="fr"><span class="dot"></span>${t.kind === 'incident' ? '<img src="/img/logo-shadowbyte.webp" alt="">' : ''}${esc(t.from)} · ${KIND[t.kind]}</div>
       <div class="ti">${esc(t.title)}</div>
       <div class="meta"><span>${t.reward} ₽</span>${live ? `<span data-left="${t.id}">⏱ ${fmt(t.seconds_left)}</span>` : `<span class="st">${STATUS[t.status]}</span>`}</div></div>`;
   }).join('');

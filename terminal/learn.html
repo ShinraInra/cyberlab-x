@@ -14,6 +14,8 @@
   header a:hover{background:#17293c}
   main{max-width:1180px;margin:0 auto;padding:20px}
   h2{color:var(--blue)} .mut{color:var(--mut)}
+  .banner{background-size:cover!important;background-position:center!important;min-height:112px}
+  .banner h3{text-shadow:0 2px 6px #000}.banner .mut{color:#c8d6e5;text-shadow:0 1px 4px #000}
   .banner{display:flex;align-items:center;gap:18px;background:linear-gradient(120deg,#13314a,#0c2235);border:1px solid var(--line);border-radius:14px;padding:18px 22px;margin-bottom:22px}
   .banner .ico{font-size:40px} .banner h3{margin:0;color:#fff} .banner button{margin-left:auto}
   .grid{display:grid;gap:16px;grid-template-columns:repeat(4,1fr)}
@@ -21,6 +23,9 @@
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;transition:.15s;display:flex;flex-direction:column}
   .card:hover{border-color:var(--neon);transform:translateY(-2px)}
   .cover{height:118px;position:relative;display:flex;align-items:center;justify-content:center}
+  .cover{height:150px}
+  .cover .ic-badge{position:absolute;left:10px;bottom:8px;font-size:22px;background:rgba(8,14,22,.7);border:1px solid var(--line);border-radius:9px;padding:2px 7px}
+  .card:hover .cover{filter:brightness(1.12)}
   .cover .ic{font-size:46px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.4))}
   .cover .ph{position:absolute;inset:0;opacity:.18;background-image:radial-gradient(circle at 20% 30%,#fff2,transparent 40%),radial-gradient(circle at 80% 70%,#fff1,transparent 45%)}
   .card .body{padding:12px 14px;flex:1;display:flex;flex-direction:column}
@@ -68,20 +73,20 @@ async function viewHub(){
   let cards = d.categories.map(c=>{
     const p=prog(); // not per-category count here, keep simple
     return `<div class="card" onclick="viewCat('${c.id}','${esc(c.title)}')">
-      <div class="cover" style="background:linear-gradient(135deg,${c.c1},${c.c2})"><div class="ph"></div><div class="ic">${c.icon}</div></div>
+      <div class="cover" style="background:${c.img?`linear-gradient(180deg,transparent 45%,rgba(10,16,26,.85)),url('${c.img}') center/cover`:`linear-gradient(135deg,${c.c1},${c.c2})`}">${c.img?`<div class="ic-badge">${c.icon}</div>`:`<div class="ph"></div><div class="ic">${c.icon}</div>`}</div>
       <div class="body"><h3>${esc(c.title)}</h3><p>${esc(c.desc)}</p>
       <div class="foot"><span>${c.lessons} уроков</span><span>Открыть →</span></div></div></div>`;
   }).join('');
   app.innerHTML = `
-    <div class="banner"><div class="ico">🛡️</div>
+    <div class="banner" style="background:linear-gradient(90deg,rgba(8,14,24,.95) 35%,rgba(8,14,24,.35)),url('/img/banner-arena.webp')"><div class="ico">🛡️</div>
       <div><h3>Арена WorldSkills — реальное задание</h3>
         <div class="mut">Атакуйте сайт-мишень, защищайте сервер, сдавайте флаги. 4 модуля, 100 баллов.</div></div>
       <button class="btn" onclick="location.href='/arena'">Перейти к заданию</button></div>
-    <div class="banner" style="background:linear-gradient(120deg,#4a0b14,#14060a);border-color:#6b1a26"><div class="ico">🚨</div>
+    <div class="banner" style="background:linear-gradient(90deg,rgba(20,4,8,.95) 35%,rgba(20,4,8,.3)),url('/img/banner-warroom.webp');border-color:#6b1a26"><div class="ico">🚨</div>
       <div><h3>CYBER WAR ROOM — «03:17: шифровальщик»</h3>
         <div class="mut">Живая инфраструктура под атакой: заражение распространяется, противник возвращается, директор ждёт доклад. Несколько концовок.</div></div>
       <button class="btn" style="background:#a51f30" onclick="location.href='/warroom'">Принять дежурство</button></div>
-    <div class="banner" style="background:linear-gradient(120deg,#3a1630,#1a0f24)"><div class="ico">💼</div>
+    <div class="banner" style="background:linear-gradient(90deg,rgba(14,8,24,.95) 35%,rgba(14,8,24,.3)),url('/img/banner-career.webp')"><div class="ico">💼</div>
       <div><h3>Карьера в ИБ — работа в компании</h3>
         <div class="mut">Тикеты, внезапные атаки хакеров с дедлайном, расследования, отчёты. Зарплата, повышения — и увольнение.</div></div>
       <button class="btn" onclick="location.href='/career'">Выйти на работу</button></div>

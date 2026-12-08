@@ -45,6 +45,7 @@ from .career import router as career_router  # noqa: E402
 from .warroom import router as warroom_router  # noqa: E402
 
 app = FastAPI(title="CYBERLAB X terminal")
+app.mount("/img", StaticFiles(directory=str(Path(__file__).parent / "static" / "img")), name="img")
 app.mount("/vendor", StaticFiles(directory=str(Path(__file__).parent / "vendor")), name="vendor")
 app.include_router(learn_router)
 app.include_router(career_router)
