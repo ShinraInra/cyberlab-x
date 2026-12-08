@@ -1,7 +1,11 @@
 # CYBERLAB X launcher for Windows (PowerShell + Docker Desktop)
 #   powershell -ExecutionPolicy Bypass -File .\start.ps1 [-Zap] [-Stop]
 param([switch]$Zap, [switch]$Stop)
-$ErrorActionPreference = "Stop"
+# Windows PowerShell 5.1 turns anything a native command (docker) writes to stderr into a
+# terminating NativeCommandError when output is redirected and ErrorActionPreference is Stop.
+# Docker prints normal progress ("Volume ... Removing") to stderr, so use Continue and check
+# $LASTEXITCODE explicitly instead.
+$ErrorActionPreference = "Continue"
 # PowerShell 7.4+ turns any non-zero exit code from a native command (docker)
 # into a terminating error while ErrorActionPreference is Stop. Our docker
 # probes (volume inspect on a missing volume, etc.) exit non-zero on purpose,
