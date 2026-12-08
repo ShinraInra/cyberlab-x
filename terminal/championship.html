@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYBERLAB X · Чемпионат WorldSkills</title>
+<link rel="stylesheet" href="/vendor/xterm.min.css">
+<!-- ARENA_CONFIG -->
+<style>
+:root{--bg:#070a10;--p:#0d131c;--p2:#121a26;--l:#1e2b3c;--ink:#dbe5f0;--mut:#7d90a6;--g:#3ddc97;--r:#ff5468;--a:#ffb547;--b:#78c2ff;--gold:#f5c542}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,Arial}
+button,input,textarea{font:inherit;color:inherit}
+.btn{background:#1b6ca8;border:0;border-radius:7px;padding:7px 13px;color:#fff;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+.btn:hover{filter:brightness(1.15)}.btn.g{background:#1a2738}.btn.ok{background:#178a5f}.btn.red{background:#a51f30}.btn.s{padding:4px 9px;font-size:12.5px}.btn.gold{background:#8a6a12}
+input,textarea{background:#0a1019;border:1px solid var(--l);border-radius:6px;padding:6px 8px;width:100%}
+code,.mono{font-family:ui-monospace,Consolas,monospace}code{background:#0a1118;padding:1px 5px;border-radius:4px;color:#9fe0c4}
+.mut{color:var(--mut)}
+/* start screen */
+#start{max-width:1050px;margin:0 auto;padding:26px 18px}
+.hero{border:1px solid #6b5412;border-radius:16px;padding:26px;background:linear-gradient(90deg,rgba(7,10,16,.97) 45%,rgba(7,10,16,.45)),url('/img/banner-arena.webp') center/cover}
+.hero h1{margin:4px 0 8px;font-size:30px}.kick{letter-spacing:.22em;font-size:12px;color:var(--gold)}
+.mods{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:18px}
+.mc{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:12px}.mc b{font-size:22px;color:var(--gold)}.mc div{font-size:12.5px;color:#c2d0de;margin-top:4px}
+.card{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:16px;margin-top:16px}
+/* main */
+#app{display:none;height:100%;grid-template-rows:auto auto 1fr}
+.top{display:flex;align-items:center;gap:14px;padding:9px 14px;border-bottom:1px solid var(--l);background:#0a0e15;flex-wrap:wrap}
+.top .t{font-weight:800;letter-spacing:.08em}.top .tot{font-size:20px;font-weight:800}.top .tot b{color:var(--gold)}
+.timer{font-family:ui-monospace,monospace;font-size:16px;padding:3px 10px;border:1px solid var(--l);border-radius:8px}
+.timer.low{color:var(--r);border-color:#5a2530}
+.tabs{display:flex;gap:6px;padding:8px 14px;border-bottom:1px solid var(--l);background:#090d14;flex-wrap:wrap}
+.tab{background:var(--p2);border:1px solid var(--l);border-radius:9px;padding:6px 12px;cursor:pointer;min-width:150px}
+.tab.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.tab .n{font-weight:700}.tab .s{font-size:12px;color:var(--mut)}.pb{height:4px;background:#1a2636;border-radius:3px;margin-top:5px;overflow:hidden}.pb i{display:block;height:100%;background:var(--g)}
+.grid{display:grid;grid-template-columns:minmax(420px,1fr) minmax(420px,1.1fr);min-height:0}
+.left{overflow:auto;padding:14px;border-right:1px solid var(--l)}
+.right{display:flex;flex-direction:column;min-height:0}
+.termbar{padding:7px 12px;font-size:12.5px;color:var(--mut);border-bottom:1px solid var(--l)}
+#term{flex:1;min-height:0;background:#000;padding:4px}
+h2{margin:0 0 6px}.intro{color:#c2d0de;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--l);padding:7px 6px;text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+td.pts{white-space:nowrap;font-weight:700}.ok{color:var(--g)}.no{color:var(--r)}.half{color:var(--a)}
+.ty{font-size:11px;border:1px solid var(--l);border-radius:10px;padding:1px 7px;color:var(--mut)}
+.det{font-size:12px;color:var(--mut);margin-top:2px}
+.row{display:flex;gap:6px;margin-top:5px}
+.hint{font-size:12.5px;color:#f0d68a;background:#1d1807;border:1px solid #4a3c10;border-radius:7px;padding:5px 8px;margin-top:5px}
+.f label{display:block;font-size:12.5px;color:var(--mut);margin:10px 0 3px}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:40;overflow:auto}
+.modal .w{max-width:980px;margin:30px auto;background:var(--p);border:1px solid var(--l);border-radius:14px;padding:20px}
+.big{font-size:44px;font-weight:800;color:var(--gold)}
+@media(max-width:1100px){.grid{grid-template-columns:1fr}.right{min-height:60vh}.mods{grid-template-columns:1fr 1fr}}
+@media print{.top,.tabs,.right,.noprint{display:none!important}.modal{position:static;background:none}.modal .w{border:0}}
+</style>
+</head>
+<body>
+<div id="start">
+  <div class="hero"><div class="kick">CYBERLAB X · ЧЕМПИОНАТ · КИБЕРБЕЗОПАСНОСТЬ</div>
+    <h1>Конкурсное задание «Горбольница №7»</h1>
+    <div style="max-width:660px;color:#c2d0de">Ночью веб-сервер больницы взломали. За 4 часа нужно защитить сервер, провести аудит сайта,
+      расследовать инцидент, устранить последствия и сдать отчёт. Всё проверяется по реальному результату: файлам, правилам файрвола, ответам из улик.</div>
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn gold" onclick="startChamp()">▶ Начать чемпионат</button>
+      <button class="btn" id="resume" style="display:none" onclick="enter()">Продолжить</button>
+      <a class="btn g" href="/champ/kit.zip">⬇ Скачать комплект для ноутбука</a>
+      <a class="btn g" href="/champ/task.md" target="_blank">📄 Задание (текст)</a>
+      <a class="btn g" href="/">← Обучение</a></div></div>
+  <div class="mods">
+    <div class="mc"><b>A · 25</b><div>Администрирование и защита сервера</div></div>
+    <div class="mc"><b>B · 20</b><div>Аудит защищённости веб-приложения</div></div>
+    <div class="mc"><b>C · 20</b><div>Расследование инцидента</div></div>
+    <div class="mc"><b>D · 20</b><div>Реагирование и восстановление</div></div>
+    <div class="mc"><b>E · 15</b><div>Отчёт</div></div></div>
+  <div class="card"><b>Как это устроено</b>
+    <ul style="color:#c2d0de;margin:8px 0 0">
+      <li>У каждого модуля — таблица критериев, как в ведомости экспертов: что проверяется, тип (<b>M</b> — измеримый, <b>J</b> — судейский) и балл.</li>
+      <li>Кнопка «Проверить» показывает, какие критерии уже выполнены и что не так — без раскрытия ответа.</li>
+      <li>Сервер <code>srv-web01</code> — это каталог <code>~/champ/srv-web01</code> в терминале. Правите его настоящими командами: vim, chmod, tar, sha256sum.</li>
+      <li>Подсказка стоит 50 % балла критерия. Без подсказок — полный балл.</li>
+      <li>Можно работать с ноутбука: скачайте комплект, выполните задания и загрузите <code>submission.tar.gz</code>.</li></ul></div>
+  <div class="card" id="hist" style="display:none"></div>
+</div>
+
+<div id="app">
+  <div class="top">
+    <span class="t">🏆 ЧЕМПИОНАТ</span><span class="mut">Горбольница №7</span>
+    <span class="timer" id="timer">4:00:00</span>
+    <span style="flex:1"></span>
+    <span class="tot">Ведомость: <b id="total">0</b> / 100</span>
+    <button class="btn s g" onclick="refresh(true)">↻ Проверить всё</button>
+    <button class="btn s g" onclick="$('net').style.display='block'">🗺 Схема сети</button>
+    <a class="btn s g" href="/champ/kit.zip">⬇ Комплект</a>
+    <label class="btn s g" style="margin:0">⬆ Сдать с ноутбука<input type="file" accept=".gz,.tgz,.tar" style="display:none" onchange="upload(this)"></label>
+    <button class="btn s gold" onclick="showSheet()">📋 Ведомость</button>
+    <button class="btn s red" onclick="finishChamp()">Завершить</button>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div class="grid">
+    <div class="left" id="left"></div>
+    <div class="right"><div class="termbar">Терминал рабочей станции — настоящий bash. Стенд: <code>cd ~/champ</code> · сайт больницы: <code>http://hospital:8070</code></div><div id="term"></div></div>
+  </div>
+</div>
+
+<div class="modal" id="net" onclick="if(event.target===this)this.style.display='none'"><div class="w"><img src="/champ/network.svg" style="width:100%"><div class="noprint" style="text-align:right;margin-top:10px"><button class="btn g" onclick="$('net').style.display='none'">Закрыть</button></div></div></div>
+<div class="modal" id="sheet" onclick="if(event.target===this)this.style.display='none'"><div class="w" id="sheetw"></div></div>
+
+<script src="/vendor/xterm.min.js"></script>
+<script src="/vendor/xterm-addon-fit.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>(s==null?'':''+s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CFG=window.__ARENA__||{};
+let S=null, CUR='A', TERM=false;
+const INTRO={
+ A:'Сервер <code>srv-web01</code> настроен небезопасно. Каталог <code>~/champ/srv-web01</code> — корень его файловой системы. Исправьте конфигурацию. Файрвол проверяется на тестовых пакетах: важно, как правила работают, а не как они записаны.',
+ B:'Авторизованный аудит сайта больницы <code>http://hospital:8070</code> (в браузере — порт 8070 этого компьютера). Каждая найденная проблема подтверждается флагом <code>CLX{…}</code>.',
+ C:'Материалы — <code>~/champ/evidence</code> (auth.log, access.log, capture.pcap) и сам сервер. Ответы проверяются точно, регистр не важен.',
+ D:'Устраните последствия: заблокируйте злоумышленника, уберите закрепление, сохраните улики. D5 — закройте уязвимости сайта больницы через консоль администратора мишени <code>http://hospital:8070/ops/hardening</code> (токен и примеры — <code>~/champ/keys/README.txt</code>). Проверяется повторной атакой.',
+ E:'Отчёт для руководства и службы ИБ. Пишите только подтверждённые факты. На настоящем чемпионате этот модуль оценивают эксперты; здесь — автоматическая проверка структуры и фактов.'};
+async function api(p,o){const r=await fetch('/champ'+p,o);const j=await r.json().catch(()=>({}));if(!r.ok)j.error=j.error||('HTTP '+r.status);return j}
+const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+async function boot(){
+  S=await api('/state');
+  if(S.active&&!S.score.finished)$('resume').style.display='';
+  if(S.history&&S.history.length){$('hist').style.display='';$('hist').innerHTML='<b>Мои попытки</b>'+S.history.map(h=>`<div class="mut">${new Date(h.t*1000).toLocaleString('ru-RU')} · <b style="color:var(--ink)">${h.total}/100</b> · ${h.elapsed_min} мин · `+Object.entries(h.by_module).map(([k,v])=>k+' '+v).join(' · ')+'</div>').join('')}
+}
+async function startChamp(){ if(S&&S.active&&!S.score.finished&&!confirm('Начать заново? Стенд будет пересоздан, прогресс текущей попытки потерян.'))return;
+  S=await post('/start'); enter(); }
+function enter(){ $('start').style.display='none'; $('app').style.display='grid'; render(); if(!TERM)startTerm(); setInterval(tick,1000); setInterval(()=>refresh(false),30000); }
+async function refresh(show){ const s=await api('/state'); if(s.error)return; S=s; render(); if(show)flash('Ведомость обновлена'); }
+function flash(t){const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#178a5f;color:#fff;padding:8px 16px;border-radius:8px;z-index:60';document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
+function tick(){ if(!S||!S.score)return; const sc=S.score; const el=sc.finished?sc.elapsed_sec:sc.elapsed_sec+Math.floor((Date.now()-LOADED)/1000);
+  const left=Math.max(0,sc.duration_min*60-el); const h=Math.floor(left/3600),m=Math.floor(left%3600/60),s=left%60;
+  $('timer').textContent=(sc.finished?'завершено · ':'')+h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); $('timer').classList.toggle('low',left<900);}
+let LOADED=Date.now();
+function render(){
+  LOADED=Date.now(); const sc=S.score; $('total').textContent=sc.total;
+  $('tabs').innerHTML=sc.modules.map(m=>`<div class="tab ${m.id===CUR?'on':''}" onclick="CUR='${m.id}';render()"><div class="n">Модуль ${m.id}</div><div class="s">${esc(m.name)}</div>
+    <div class="s"><b style="color:var(--ink)">${m.points}</b> / ${m.max}</div><div class="pb"><i style="width:${100*m.points/m.max}%"></i></div></div>`).join('');
+  const m=sc.modules.find(x=>x.id===CUR), done=sc.finished;
+  let h=`<h2>Модуль ${m.id}. ${esc(m.name)} <span class="mut" style="font-size:15px">— ${m.points} / ${m.max}</span></h2><div class="intro">${INTRO[m.id]}</div>`;
+  if(m.id==='D'&&!sc.hospital_online)h+=`<div class="hint">Мишень hospital сейчас недоступна — критерий D5 и модуль B проверить нельзя.</div>`;
+  h+=`<table><tr><th>№</th><th>Аспект</th><th>Тип</th><th>Балл</th></tr>`;
+  m.criteria.forEach(c=>{
+    const cls=c.points>=c.max?'ok':(c.points>0?'half':'no');
+    let extra='';
+    if(m.id==='B'&&!done){extra=c.done?'':`<div class="row"><input id="in-${c.id}" placeholder="CLX{…}"><button class="btn s" onclick="flag('${c.id}')">Сдать</button>${hintBtn(c.id)}</div>`;}
+    if(m.id==='C'&&!done){extra=`<div class="row"><input id="in-${c.id}" value="${esc(S.answers[c.id]||'')}" placeholder="ответ"><button class="btn s" onclick="answer('${c.id}')">Сохранить</button>${hintBtn(c.id)}</div>`;}
+    const hint=(S.b_hints[c.id]||S.c_hints[c.id]);
+    h+=`<tr><td class="mono">${c.id}</td><td>${esc(c.title)}<div class="det">${c.done?'✔ ':''}${esc(c.detail)}</div>${hint?`<div class="hint">💡 ${esc(hint)}</div>`:''}${extra}</td>
+      <td><span class="ty" title="${c.type==='M'?'Измеримый: выполнено или нет':'Судейский: оценка качества'}">${c.type}</span></td><td class="pts ${cls}">${c.points} / ${c.max}</td></tr>`;});
+  h+='</table>';
+  if(m.id==='E'){const R=S.report||{};const L={summary:'Краткое резюме',timeline:'Хронология',assets:'Затронутые системы и данные',ioc:'Индикаторы компрометации',actions:'Принятые меры',recs:'Рекомендации'};
+    h+=`<div class="f">`+Object.entries(L).map(([k,v])=>`<label>${v}</label><textarea id="r-${k}" rows="${k==='timeline'?5:3}" ${done?'disabled':''}>${esc(R[k]||'')}</textarea>`).join('')+
+      (done?'':`<div class="row" style="margin-top:10px"><button class="btn ok" onclick="saveReport()">Сохранить отчёт и проверить</button></div>`)+`</div>`;}
+  h+=`<div class="row noprint" style="margin-top:14px"><button class="btn g" onclick="refresh(true)">↻ Проверить модуль</button></div>`;
+  $('left').innerHTML=h;
+}
+function hintBtn(id){return (S.hints||[]).includes(id)?'':`<button class="btn s g" title="Подсказка: −50% балла" onclick="hint('${id}')">💡</button>`}
+async function flag(id){const r=await post('/flag',{task:id,answer:$('in-'+id).value}); if(r.error)return alert(r.error); flash(r.message); refresh(false)}
+async function answer(id){const r=await post('/answer',{task:id,answer:$('in-'+id).value}); if(r.error)return alert(r.error); refresh(false)}
+async function hint(id){if(!confirm('Подсказка снизит балл этого критерия на 50%. Показать?'))return; const r=await post('/hint',{task:id}); if(r.error)return alert(r.error); refresh(false)}
+async function saveReport(){const b={};['summary','timeline','assets','ioc','actions','recs'].forEach(k=>b[k]=$('r-'+k).value); const r=await post('/report',b); if(r.error)return alert(r.error); refresh(true)}
+async function upload(inp){const f=inp.files[0]; if(!f)return; const r=await fetch('/champ/upload',{method:'POST',body:f}); const j=await r.json(); inp.value=''; if(!r.ok)return alert(j.error); alert(j.message); refresh(false)}
+async function finishChamp(){if(!confirm('Завершить чемпионат? Ведомость будет зафиксирована, изменения больше не учитываются.'))return; const r=await post('/finish'); if(r.error)return alert(r.error); S=r; render(); showSheet()}
+function showSheet(){const sc=S.score;
+  $('sheetw').innerHTML=`<div class="kick">ВЕДОМОСТЬ ОЦЕНКИ · ГОРБОЛЬНИЦА №7</div><div class="big">${sc.total} / ${sc.max}</div>
+   <div class="mut">Время: ${Math.floor(sc.elapsed_sec/60)} мин${sc.finished?' · попытка завершена':' · попытка идёт (промежуточная ведомость)'}</div>`+
+   sc.modules.map(m=>`<h3 style="margin:18px 0 4px">Модуль ${m.id}. ${esc(m.name)} — ${m.points} / ${m.max}</h3><table><tr><th>№</th><th>Аспект</th><th>Тип</th><th>Балл</th><th>Комментарий</th></tr>`+
+     m.criteria.map(c=>`<tr><td class="mono">${c.id}</td><td>${esc(c.title)}</td><td>${c.type}</td><td class="pts ${c.points>=c.max?'ok':(c.points>0?'half':'no')}">${c.points} / ${c.max}</td><td class="mut">${esc(c.detail)}</td></tr>`).join('')+`</table>`).join('')+
+   `<div class="row noprint" style="margin-top:16px"><button class="btn" onclick="window.print()">🖨 Печать / PDF</button><button class="btn g" onclick="$('sheet').style.display='none'">Закрыть</button>${sc.finished?'<button class="btn gold" onclick="location.reload()">К началу</button>':''}</div>`;
+  $('sheet').style.display='block';}
+function startTerm(){
+  TERM=true;
+  if(!window.Terminal){$('term').innerHTML='<div class="mut" style="padding:12px">Терминал не загрузился.</div>';return}
+  const term=new Terminal({fontFamily:'ui-monospace,Consolas,monospace',fontSize:13,theme:{background:'#000000'},cursorBlink:true});
+  const fit=new FitAddon.FitAddon(); term.loadAddon(fit); term.open($('term')); fit.fit();
+  const ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/term'+(CFG.token?('?token='+encodeURIComponent(CFG.token)):''));
+  ws.onopen=()=>{const s=()=>ws.send(JSON.stringify({type:'resize',cols:term.cols,rows:term.rows}));s();window.addEventListener('resize',()=>{fit.fit();s()}); setTimeout(()=>ws.send('cd ~/champ && ls\r'),400)};
+  ws.onmessage=e=>term.write(e.data); ws.onclose=()=>term.write('\r\n\x1b[31m[соединение закрыто]\x1b[0m\r\n');
+  term.onData(d=>ws.readyState===1&&ws.send(d));
+}
+boot();
+</script>
+</body>
+</html>

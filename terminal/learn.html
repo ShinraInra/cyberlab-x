@@ -78,8 +78,12 @@ async function viewHub(){
       <div class="foot"><span>${c.lessons} уроков</span><span>Открыть →</span></div></div></div>`;
   }).join('');
   app.innerHTML = `
+    <div class="banner" style="background:linear-gradient(90deg,rgba(20,15,4,.96) 35%,rgba(20,15,4,.3)),url('/img/banner-arena.webp');border-color:#6b5412"><div class="ico">🏆</div>
+      <div><h3>Чемпионат WorldSkills — «Горбольница №7»</h3>
+        <div class="mut">5 модулей, 100 баллов, ведомость с критериями как у экспертов. Защита сервера, аудит, расследование, реагирование, отчёт. Есть комплект для ноутбука.</div></div>
+      <button class="btn" style="background:#8a6a12" onclick="location.href='/championship'">Открыть задание</button></div>
     <div class="banner" style="background:linear-gradient(90deg,rgba(8,14,24,.95) 35%,rgba(8,14,24,.35)),url('/img/banner-arena.webp')"><div class="ico">🛡️</div>
-      <div><h3>Арена WorldSkills — реальное задание</h3>
+      <div><h3>Арена — быстрая практика по сайту больницы</h3>
         <div class="mut">Атакуйте сайт-мишень, защищайте сервер, сдавайте флаги. 4 модуля, 100 баллов.</div></div>
       <button class="btn" onclick="location.href='/arena'">Перейти к заданию</button></div>
     <div class="banner" style="background:linear-gradient(90deg,rgba(20,4,8,.95) 35%,rgba(20,4,8,.3)),url('/img/banner-warroom.webp');border-color:#6b1a26"><div class="ico">🚨</div>

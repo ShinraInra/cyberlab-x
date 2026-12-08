@@ -69,6 +69,7 @@ HARDENING_DEFAULTS = {
     "download_sandboxed": False,   # the download endpoint refuses paths outside PUBLIC
     "admin_real_auth": False,      # the admin area ignores the client-set role cookie
     "backup_removed": False,       # (also achieved by deleting backup.sql)
+    "scan_unpublished": False,     # the medical scan with embedded data is no longer served publicly
 }
 
 
@@ -192,6 +193,47 @@ def db() -> sqlite3.Connection:
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
     return con
+
+
+# --------------------------------------------------------------------------- ops console (defender)
+# The target runs in its own container, so the defender changes its configuration through this
+# small authenticated admin API instead of a shell on the box. Enabled only when OPS_TOKEN is set;
+# it can only toggle the known hardening keys (it cannot read flags or files).
+OPS_TOKEN = os.environ.get("OPS_TOKEN", "")
+
+
+def _ops_ok(request: Request) -> bool:
+    got = request.headers.get("x-ops-token", "")
+    return bool(OPS_TOKEN) and hmac.compare_digest(got.encode(), OPS_TOKEN.encode())
+
+
+@app.get("/ops/hardening")
+def ops_get(request: Request):
+    if not _ops_ok(request):
+        return JSONResponse({"error": "нужен заголовок X-Ops-Token"}, status_code=401)
+    return {"hardening": hardening(), "keys": {k: "true/false" for k in HARDENING_DEFAULTS}}
+
+
+@app.put("/ops/hardening")
+async def ops_put(request: Request):
+    if not _ops_ok(request):
+        return JSONResponse({"error": "нужен заголовок X-Ops-Token"}, status_code=401)
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "тело запроса должно быть JSON-объектом"}, status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "тело запроса должно быть JSON-объектом"}, status_code=400)
+    unknown = [k for k in body if k not in HARDENING_DEFAULTS]
+    if unknown:
+        return JSONResponse({"error": "неизвестные ключи: " + ", ".join(unknown)}, status_code=400)
+    cfg = hardening()
+    cfg.update({k: bool(v) for k, v in body.items()})
+    tmp = HARDENING_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cfg, indent=2))
+    tmp.replace(HARDENING_FILE)
+    log.info("ops: hardening updated %s", cfg)
+    return {"ok": True, "hardening": cfg}
 
 
 @app.get("/healthz")
@@ -337,7 +379,7 @@ def logo():
 @app.get("/static/scans/chest-xray.png")
 def scan():
     f = PUBLIC / "chest-xray.png"
-    if not f.exists():
+    if not f.exists() or hardening().get("scan_unpublished"):
         return PlainTextResponse("not found", status_code=404)
     return Response(f.read_bytes(), media_type="image/png")
 

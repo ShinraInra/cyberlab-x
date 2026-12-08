@@ -123,6 +123,7 @@ services:
     environment:
       FLAG_SEED: ${FLAG_SEED:-change-me-per-install}
       HOSPITAL_DIR: /srv/hospital
+      OPS_TOKEN: ${TERM_TOKEN:-change-me-per-install}   # defender's admin API (/ops/hardening)
     tmpfs:
       - /srv/hospital:uid=10001,gid=10001
     # reached by the player's browser through nginx (frontend:8070); no published port, no egress
@@ -147,6 +148,8 @@ services:
     restart: unless-stopped
     environment:
       TERM_TOKEN: ${TERM_TOKEN:-change-me-per-install}
+      OPS_TOKEN: ${TERM_TOKEN:-change-me-per-install}    # written to ~/champ/keys/hospital_ops.token
+      HOSPITAL_INTERNAL: http://hospital:8070
     # the player opens http://<host>:8091/ - relayed by nginx (frontend:8091); no egress
     networks: { labnet: { ipv4_address: 10.66.0.12 }, playnet: {} }
     security_opt: ["no-new-privileges:true"]

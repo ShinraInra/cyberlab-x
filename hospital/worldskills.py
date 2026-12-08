@@ -51,7 +51,8 @@ MODULES = [
           "hint": "Что-то лежит в открытом доступе и не должно. См. /robots.txt, /uploads."},
      ]},
     {"id": "B", "name": "Модуль B — Blue Team (защита)", "points": 30,
-     "intro": "Закройте уязвимости на сервере: правьте /srv/hospital/hardening.json (или удалите лишние файлы). "
+     "intro": "Закройте уязвимости через консоль администратора мишени: GET/PUT http://hospital:8070/ops/hardening "
+              "с заголовком X-Ops-Token (токен — ~/champ/keys/hospital_ops.token после старта чемпионата). "
               "Оценка автоматическая — проверяется, что атака больше НЕ работает.",
      "tasks": [
          {"id": "B1", "title": "Закрыть SQL-инъекцию", "points": 6, "kind": "defense", "check": "sqli"},
