@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYBERLAB X · Live SOC Shift</title>
+<!-- ARENA_CONFIG -->
+<style>
+:root{--bg:#070a10;--p:#0d131c;--p2:#121a26;--l:#1e2b3c;--ink:#dbe5f0;--mut:#7d90a6;--g:#3ddc97;--r:#ff5468;--a:#ffb547;--b:#78c2ff;--v:#b58cff}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,Arial}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{background:#1b6ca8;border:0;border-radius:7px;padding:7px 13px;color:#fff;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+.btn:hover{filter:brightness(1.15)}.btn.g{background:#1a2738}.btn.ok{background:#178a5f}.btn.red{background:#a51f30}.btn.s{padding:4px 9px;font-size:12.5px}
+input,select,textarea{background:#0a1019;border:1px solid var(--l);border-radius:6px;padding:6px 8px}
+.mut{color:var(--mut)}.mono{font-family:ui-monospace,Consolas,monospace}
+#start{max-width:1000px;margin:0 auto;padding:26px 18px}
+.hero{border:1px solid #1d4a6b;border-radius:16px;padding:26px;background:linear-gradient(90deg,rgba(6,12,20,.97) 45%,rgba(6,12,20,.45)),url('/img/cat-blue.webp') center/cover}
+.hero h1{margin:4px 0 8px;font-size:30px}.kick{letter-spacing:.22em;font-size:12px;color:var(--b)}
+.lv{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.lvc{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:16px}.lvc h3{margin:0 0 6px}
+.card{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:16px;margin-top:16px}
+#app{display:none;height:100%;grid-template-rows:auto 1fr}
+.top{display:flex;align-items:center;gap:14px;padding:9px 14px;border-bottom:1px solid var(--l);background:#0a0e15;flex-wrap:wrap}
+.clock{font-family:ui-monospace,monospace;font-size:20px;font-weight:700}
+.chip{font-size:12px;border:1px solid var(--l);border-radius:20px;padding:2px 10px}
+.grid{display:grid;grid-template-columns:330px minmax(380px,1fr) minmax(380px,1fr);min-height:0}
+.col{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--l)}
+.hd{padding:8px 12px;border-bottom:1px solid var(--l);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);display:flex;gap:8px;align-items:center}
+.sc{overflow:auto;min-height:0;flex:1}
+.q{padding:9px 12px;border-bottom:1px solid #121b27;cursor:pointer}.q:hover{background:#101826}.q.sel{background:#14243a}
+.q .t{font-weight:600}.q .m{font-size:12px;color:var(--mut);display:flex;gap:8px;justify-content:space-between;margin-top:2px}
+.q.done{opacity:.5}.q.new{box-shadow:inset 3px 0 var(--b)}.q.esc{box-shadow:inset 3px 0 var(--r)}
+.pr{font-size:11px;font-weight:800;border-radius:5px;padding:1px 6px}.P1{background:#5a1220;color:#ff9aa6}.P2{background:#4a2d08;color:#ffc56b}.P3{background:#123a52;color:#9fd3ff}.P4{background:#1d2a38;color:#a9b8c8}
+.late{color:var(--r);font-weight:700}.soon{color:var(--a)}
+.pane{padding:14px}.box{background:var(--p2);border:1px solid var(--l);border-radius:9px;padding:11px;margin-top:11px}
+.f label{display:block;font-size:12.5px;color:var(--mut);margin:9px 0 3px}.f select,.f textarea{width:100%}
+.prb{display:flex;gap:6px}.prb button{flex:1;border:1px solid var(--l);background:var(--p);border-radius:7px;padding:6px;cursor:pointer;font-weight:700}
+.prb button.on{outline:2px solid var(--b)}
+.flt{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:8px 10px;border-bottom:1px solid var(--l)}.flt input{grid-column:1/-1}
+.ev{display:grid;grid-template-columns:50px 74px 1fr;gap:6px;padding:4px 10px;border-bottom:1px solid #121b27;font-size:12.5px}
+.ev .s{font-size:10.5px;font-weight:700;color:var(--b)}
+.logx div{font-size:12.5px;color:var(--r);padding:2px 0}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:40;overflow:auto}.modal .w{max-width:1050px;margin:26px auto;background:var(--p);border:1px solid var(--l);border-radius:14px;padding:20px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}td,th{border-bottom:1px solid var(--l);padding:6px;text-align:left;vertical-align:top}th{color:var(--mut)}
+.ok{color:var(--g)}.no{color:var(--r)}.half{color:var(--a)}
+.bar{height:7px;background:#1a2636;border-radius:4px;overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:var(--g)}
+@media(max-width:1200px){.grid{grid-template-columns:1fr 1fr}.grid .col:nth-child(3){grid-column:1/-1;min-height:50vh}}
+</style>
+</head>
+<body>
+<div id="start">
+  <div class="hero"><div class="kick">CYBERLAB X · LIVE SOC SHIFT</div>
+    <h1>Смена аналитика SOC</h1>
+    <div style="max-width:660px;color:#c2d0de">Вы на дежурстве в SOC компании «Нордвейв». Весь день приходят алерты SIEM, письма сотрудников и инциденты.
+      Назначайте приоритет, проверяйте по журналам, решайте и укладывайтесь в SLA. Пропущенный инцидент не исчезнет — он развивается.</div>
+    <div style="margin-top:12px"><a class="btn g" href="/">← Обучение</a> <button class="btn" id="resume" style="display:none" onclick="enter()">Вернуться на смену</button></div></div>
+  <div class="lv" id="levels"></div>
+  <div class="card"><b>Правила смены</b><ul style="color:#c2d0de;margin:8px 0 0">
+    <li>Время ускорено: 1 минута реального времени ≈ <span id="sc"></span> минут смены.</li>
+    <li>SLA на закрытие: P1 — 15 мин, P2 — 30 мин, P3 — 2 ч, P4 — 8 ч смены. Отсчёт идёт с поступления.</li>
+    <li>Текст обращения часто неоднозначен. Решающие факты — в журналах справа (VPN, AUTH, MAIL, PROXY, EDR, ITSM, HR…).</li>
+    <li>Инцидент нельзя закрыть без заметки: что его подтверждает и что сделано.</li>
+    <li>В конце — передача смены: что осталось открытым и за чем следить. Затем разбор каждого обращения.</li></ul></div>
+  <div class="card" id="hist" style="display:none"></div>
+</div>
+
+<div id="app">
+  <div class="top"><b style="letter-spacing:.1em">SOC · СМЕНА</b><span class="mut" id="lvl"></span>
+    <span class="clock" id="clock">09:00</span><span class="mut" id="endc"></span>
+    <span class="chip" id="cq"></span><span class="chip" id="cl"></span><span class="chip" id="cp"></span>
+    <span style="flex:1"></span><button class="btn red s" onclick="openFinish()">Завершить смену</button></div>
+  <div class="grid">
+    <div class="col"><div class="hd">Очередь</div><div class="sc" id="queue"></div><div class="box logx" id="slog" style="margin:8px;display:none"></div></div>
+    <div class="col"><div class="hd">Обращение</div><div class="sc" id="det"><div class="pane mut">Выберите обращение в очереди.</div></div></div>
+    <div class="col" style="border-right:0"><div class="hd">Журналы (SIEM Workbench) <span id="ecnt" class="mono"></span><span style="flex:1"></span><button class="btn s g" onclick="clr()">Сброс</button></div>
+      <div class="flt"><input id="q" placeholder="Поиск: пользователь, хост, IP, домен, текст…" oninput="drawEv()">
+        <select id="fs" onchange="drawEv()"></select><select id="fh" onchange="drawEv()"></select><select id="fu" onchange="drawEv()"></select></div>
+      <div class="sc" id="evs"></div></div>
+  </div>
+</div>
+
+<div class="modal" id="fin"><div class="w"><h2 style="margin-top:0">Передача смены</h2>
+  <div class="mut">Что осталось открытым, какие риски, что проверить следующей смене. Обязательно перечислите номера незакрытых обращений.</div>
+  <div id="openl" class="mono" style="margin:8px 0"></div>
+  <textarea id="ho" rows="8" style="width:100%"></textarea>
+  <div style="margin-top:10px;display:flex;gap:8px"><button class="btn ok" onclick="finish()">Сдать смену</button><button class="btn g" onclick="$('fin').style.display='none'">Отмена</button></div></div></div>
+<div class="modal" id="deb"><div class="w" id="debw"></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>(s==null?'':''+s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S=null, SEL=null, POLL=null, SEEN=new Set();
+const CLS={tp:'Инцидент (подтверждён)',fp:'Ложное срабатывание',req:'Запрос / обращение',ops:'Эксплуатационная проблема'};
+async function api(p,o){const r=await fetch('/soc'+p,o);const j=await r.json().catch(()=>({}));if(!r.ok)j.error=j.error||r.status;return j}
+const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+async function boot(){const i=await api('/info'); $('sc').textContent=i.scale; if(i.active)$('resume').style.display='';
+  $('levels').innerHTML=Object.entries(i.levels).map(([k,v])=>`<div class="lvc"><h3>${v.ru}</h3><div class="mut">${v.items} обращений · смена ${v.hours} ч (≈ ${Math.round(v.hours*60/i.scale)} мин реального времени)</div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="start('${k}','random')">Случайная смена</button>
+    <button class="btn g" onclick="start('${k}','daily')">Смена дня (${i.today})</button></div></div>`).join('');
+  if(i.history.length){$('hist').style.display='';$('hist').innerHTML='<b>Прошлые смены</b>'+i.history.map(h=>`<div class="mut">${new Date(h.t*1000).toLocaleString('ru-RU')} · ${h.level} · ${h.mode==='daily'?'смена дня':'случайная'} · <b style="color:var(--ink)">${h.score}/100</b> · ${h.items} обращений</div>`).join('')}}
+async function start(l,m){ if(!confirm('Начать смену? Текущая (если есть) будет сброшена.'))return; S=await post('/start',{level:l,mode:m}); enter(); }
+async function enter(){ if(!S)S=await api('/state'); if(S.error)return alert(S.error); $('start').style.display='none'; $('app').style.display='grid'; S.items.forEach(i=>SEEN.add(i.id)); render(); clearInterval(POLL); POLL=setInterval(poll,3000); }
+async function poll(){const s=await api('/state'); if(s.error)return; const n=s.items.length; S=s; renderTop(); drawQueue(); if(s.events.length!==EVN)drawEv(); if(s.result)showDeb(); if(s.time_up&&!s.result&&$('fin').style.display!=='block')openFinish();}
+let EVN=0;
+function render(){renderTop();setupF();drawQueue();renderDet();drawEv()}
+function renderTop(){$('clock').textContent=S.clock; $('endc').textContent='конец смены '+S.end_clock; $('lvl').textContent=S.level_ru+(S.mode==='daily'?' · смена дня':'');
+  const open=S.items.filter(i=>!i.decision).length, late=S.items.filter(i=>!i.decision&&i.due_in!=null&&i.due_in<0).length, np=S.items.filter(i=>!i.prio_set).length;
+  $('cq').textContent='в работе: '+open; $('cl').innerHTML='<span class="'+(late?'late':'')+'">просрочено: '+late+'</span>'; $('cp').textContent='без приоритета: '+np;
+  if(S.log.length){$('slog').style.display='';$('slog').innerHTML=S.log.slice().reverse().map(l=>`<div>⚠ ${esc(l.text)}</div>`).join('')}}
+function drawQueue(){const now=S.game_min;
+  const it=S.items.slice().sort((a,b)=>(!!a.decision-!!b.decision)||((a.due_in??999)-(b.due_in??999))||(b.arrive-a.arrive));
+  $('queue').innerHTML=it.map(i=>{const due=i.decision?`закрыто ${fmt(i.decision.t)}`:(i.due_in==null?'<span class="soon">назначьте приоритет</span>':(i.due_in<0?`<span class="late">SLA нарушен ${Math.round(-i.due_in)} мин</span>`:`<span class="${i.due_in<10?'soon':''}">SLA: ${Math.round(i.due_in)} мин</span>`));
+    return `<div class="q ${i.id===SEL?'sel':''} ${i.decision?'done':''} ${i.followup_of?'esc':(!SEEN.has(i.id)?'new':'')}" onclick="pick('${i.id}')">
+      <div class="t">${i.prio_set?`<span class="pr ${i.prio_set}">${i.prio_set}</span> `:''}${esc(i.title)}</div>
+      <div class="m"><span class="mono">${i.id} · ${i.arrive_clock} · ${esc(i.source)}</span>${due}</div></div>`}).join('')+(S.pending?`<div class="pane mut">Ещё поступит обращений: ${S.pending}</div>`:'');}
+function fmt(m){m=Math.floor(540+m);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+function pick(id){SEL=id;SEEN.add(id);drawQueue();renderDet()}
+function renderDet(){const i=SEL&&S.items.find(x=>x.id===SEL); if(!i){$('det').innerHTML='<div class="pane mut">Выберите обращение в очереди.</div>';return}
+  const d=i.decision, locked=S.time_up||S.result;
+  let h=`<div class="pane"><div class="mono mut">${i.id} · поступило ${i.arrive_clock} · ${esc(i.source)}${i.followup_of?' · последствие '+i.followup_of:''}</div>
+    <h2 style="margin:4px 0 8px">${esc(i.title)}</h2><div class="box" style="margin-top:0">${esc(i.text)}</div>
+    <div class="box"><b>Проверить в журналах</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+      ${i.host?`<button class="btn s g" onclick="piv('h','${esc(i.host)}')">Хост ${esc(i.host)}</button>`:''}${i.user?`<button class="btn s g" onclick="piv('u','${esc(i.user)}')">Пользователь ${esc(i.user)}</button>`:''}
+      ${i.ip?`<button class="btn s g" onclick="piv('q','${esc(i.ip)}')">Адрес ${esc(i.ip)}</button>`:''}</div></div>`;
+  if(d){h+=`<div class="box"><b>Закрыто ${fmt(d.t)}</b><div>Приоритет: <span class="pr ${d.prio}">${d.prio}</span> · ${CLS[d.cls]}</div><div>Действие: ${esc(S.actions[d.action])}</div>${d.note?`<div class="mut">↳ ${esc(d.note)}</div>`:''}</div>`}
+  else if(!locked){h+=`<div class="box f"><b>1. Приоритет</b> <span class="mut" style="font-size:12px">(запускает таймер SLA)</span>
+      <div class="prb" style="margin-top:6px">${['P1','P2','P3','P4'].map(p=>`<button class="${p} ${i.prio_set===p?'on':''}" onclick="setPrio('${i.id}','${p}')">${p}<div style="font-weight:400;font-size:11px">${S.sla[p]} мин</div></button>`).join('')}</div></div>
+    <div class="box f"><b>2. Решение</b><label>Классификация</label><select id="dc"><option value="">—</option>${Object.entries(CLS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+      <label>Действие</label><select id="da"><option value="">—</option>${Object.entries(S.actions).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select>
+      <label>Заметка (что подтверждает вывод, что сделано)</label><textarea id="dn" rows="3"></textarea>
+      <div style="margin-top:8px"><button class="btn ok" onclick="resolve('${i.id}')" ${i.prio_set?'':'disabled title="Сначала приоритет"'}>Закрыть обращение</button></div></div>`}
+  $('det').innerHTML=h+'</div>';}
+async function setPrio(id,p){const r=await post('/prio',{id,prio:p}); if(r.error)return alert(r.error); S=r; renderTop(); drawQueue(); renderDet();}
+async function resolve(id){const r=await post('/resolve',{id,cls:$('dc').value,action:$('da').value,note:$('dn').value}); if(r.error)return alert(r.error); S=r; renderTop(); drawQueue(); renderDet();}
+function setupF(){const o=(a,l)=>`<option value="">${l}</option>`+[...new Set(a)].filter(Boolean).sort().map(x=>`<option>${esc(x)}</option>`).join('');
+  $('fs').innerHTML=o(['VPN','AUTH','MAIL','PROXY','EDR','ITSM','HR','HEALTH','FIREWALL','DNS','WAF'],'Источник');
+  $('fh').innerHTML=o(S.events.map(e=>e.host).concat(['DC-01','FS-01','MAIL-01','VPN-GW','PROXY-01','WS-FIN-03','WS-FIN-07','WS-HR-01','WS-MKT-02','WS-SALES-04','M365','LOG-01','FW-01','WAF-01','ITSM','HR']),'Хост');
+  $('fu').innerHTML=o(S.events.map(e=>e.user).concat(['k.morozova','o.belova','m.ivanova','v.popov','e.kim','a.petrov','d.sokolov','s.orlov','d.lebedev']),'Пользователь');}
+function clr(){['q','fs','fh','fu'].forEach(x=>$(x).value='');drawEv()}
+function piv(k,v){clr(); if(k==='h')$('fh').value=v; if(k==='u')$('fu').value=v; if(k==='q')$('q').value=v; drawEv()}
+function drawEv(){EVN=S.events.length; const q=$('q').value.toLowerCase(), fs=$('fs').value, fh=$('fh').value, fu=$('fu').value;
+  const ev=S.events.filter(e=>(!fs||e.source===fs)&&(!fh||e.host===fh)&&(!fu||e.user===fu)&&(!q||(e.text+' '+e.host+' '+e.user+' '+e.addr).toLowerCase().includes(q))).slice().reverse();
+  $('ecnt').textContent=ev.length+' / '+S.events.length;
+  $('evs').innerHTML=ev.slice(0,400).map(e=>`<div class="ev"><span class="mono mut">${fmt(e.t)}</span><span class="s">${e.source}</span><span><b>${esc(e.host)}</b>${e.user?' · '+esc(e.user):''} ${esc(e.text)}</span></div>`).join('')||'<div class="pane mut">Ничего не найдено.</div>';}
+function openFinish(){const open=S.items.filter(i=>!i.decision).map(i=>i.id); $('openl').textContent=open.length?'Открыто: '+open.join(', '):'Все обращения закрыты.'; $('fin').style.display='block';}
+async function finish(){const r=await post('/finish',{handover:$('ho').value}); if(r.error)return alert(r.error); S=r; $('fin').style.display='none'; showDeb();}
+function showDeb(){const R=S.result; if(!R||$('deb').style.display==='block')return; clearInterval(POLL);
+  const parts=[['Работа с обращениями',R.work,80],['Передача смены',R.handover_pts,10],['Дисциплина (без эскалаций и простоев)',R.discipline,10]];
+  $('debw').innerHTML=`<div class="mut" style="letter-spacing:.2em;font-size:12px">РАЗБОР СМЕНЫ · ${esc(S.level_ru.toUpperCase())}</div><h1 style="margin:4px 0">${R.score} / 100</h1>
+   ${parts.map(([n,v,m])=>`<div style="margin:6px 0"><div style="display:flex;justify-content:space-between"><span>${n}</span><b>${v} / ${m}</b></div><div class="bar"><i style="width:${100*v/m}%"></i></div></div>`).join('')}
+   ${R.feedback.length?`<div class="card" style="margin-top:12px"><b>Что улучшить</b><ul>${R.feedback.map(f=>`<li class="no">${esc(f)}</li>`).join('')}</ul></div>`:''}
+   <h3>Каждое обращение</h3><table><tr><th>№</th><th>Обращение</th><th>Ваше решение</th><th>Как правильно</th><th>Балл</th></tr>`+
+   R.rows.map(r=>{const d=r.decision;return `<tr><td class="mono">${r.id}<div class="mut">${r.arrive_clock}${r.closed_clock?' → '+r.closed_clock:''}</div></td><td>${esc(r.title)}${r.followup?'<div class="no">инцидент развился</div>':''}</td>
+     <td>${d?`<span class="pr ${r.prio}">${r.prio}</span> ${CLS[d.cls]}<div class="mut">${esc(S.actions[d.action])}</div>`:(r.prio?`<span class="pr ${r.prio}">${r.prio}</span> не закрыто`:'<span class="no">не обработано</span>')}</td>
+     <td><span class="pr ${r.truth.prio}">${r.truth.prio}</span> ${CLS[r.truth.cls]}<div class="mut">${r.truth.actions.map(a=>esc(S.actions[a])).join(' / ')}</div><div style="font-size:12px;margin-top:3px">${esc(r.truth.why)}</div></td>
+     <td class="${r.points>=r.max?'ok':(r.points>0?'half':'no')}"><b>${r.points}/${r.max}</b></td></tr>`}).join('')+`</table>
+   <div style="margin-top:14px"><button class="btn" onclick="location.reload()">Новая смена</button></div>`;
+  $('deb').style.display='block';}
+boot();
+</script>
+</body>
+</html>

@@ -45,6 +45,7 @@ from .career import router as career_router  # noqa: E402
 from .warroom import router as warroom_router  # noqa: E402
 from .investigate import router as inv_router  # noqa: E402
 from .champ import router as champ_router  # noqa: E402
+from .soc import router as soc_router  # noqa: E402
 
 app = FastAPI(title="CYBERLAB X terminal")
 app.mount("/img", StaticFiles(directory=str(Path(__file__).parent / "static" / "img")), name="img")
@@ -54,11 +55,13 @@ app.include_router(career_router)
 app.include_router(warroom_router)
 app.include_router(inv_router)
 app.include_router(champ_router)
+app.include_router(soc_router)
 LEARN_HTML = (Path(__file__).parent / "learn.html").read_text()
 CAREER_HTML = (Path(__file__).parent / "career.html").read_text()
 WARROOM_HTML = (Path(__file__).parent / "warroom.html").read_text()
 INVESTIGATE_HTML = (Path(__file__).parent / "investigate.html").read_text()
 CHAMP_HTML = (Path(__file__).parent / "championship.html").read_text()
+SOC_HTML = (Path(__file__).parent / "soc.html").read_text()
 
 
 @app.on_event("startup")
@@ -99,6 +102,11 @@ async def investigate_page():
 @app.get("/championship", response_class=HTMLResponse)
 async def championship_page():
     return HTMLResponse(_inject(CHAMP_HTML))
+
+
+@app.get("/soc-shift", response_class=HTMLResponse)
+async def soc_page():
+    return HTMLResponse(_inject(SOC_HTML))
 
 
 @app.get("/arena", response_class=HTMLResponse)
