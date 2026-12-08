@@ -56,6 +56,8 @@ for ($i = 0; $i -lt 90; $i++) {
 if (-not $ok) { docker compose ps; Fail "components did not become healthy - see 'docker compose logs'" }
 Write-Host "`n  CYBERLAB X is running" -ForegroundColor Green
 Write-Host "  This computer : http://localhost:$port"
+$aport = ((Get-Content .env | Where-Object { $_ -match '^ARENA_PORT=' }) -split '=')[1]; if (-not $aport) { $aport = 8091 }
+Write-Host "  Learning hub, terminal, War Room, investigations: http://localhost:$aport/" -ForegroundColor Green
 Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notmatch '^(127|169\.254|172\.(1[6-9]|2\d|3[01]))\.' } |
   ForEach-Object { Write-Host "  Second computer (LAN): http://$($_.IPAddress):$port" -ForegroundColor Cyan }
 Write-Host "  Accounts: red / RedTeam!2026   blue / BlueTeam!2026   admin / Admin!2026"
