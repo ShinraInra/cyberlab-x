@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYBERLAB X · Защита от внутренних угроз — модуль D</title>
+<!-- ARENA_CONFIG -->
+<style>
+:root{--bg:#070a10;--p:#0e141d;--p2:#131b27;--l:#223146;--ink:#dfe7f0;--mut:#8394a8;--gold:#e0b341;--g:#3ddc97;--r:#ff6b7a;--b:#7cc4ff;--a:#ffb547}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,Arial}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{background:#1b6ca8;border:0;border-radius:7px;padding:7px 13px;color:#fff;font-weight:600;cursor:pointer}.btn:hover{filter:brightness(1.15)}
+.btn.g{background:#1d2a3b}.btn.ok{background:#178a5f}.btn.gold{background:#8a6a12}.btn.red{background:#a51f30}.btn.s{padding:4px 9px;font-size:12.5px}
+input,select,textarea{background:#0a1019;border:1px solid var(--l);border-radius:6px;padding:6px 8px}
+.mut{color:var(--mut)}.mono{font-family:ui-monospace,Consolas,monospace}
+.lay{display:grid;grid-template-columns:230px 1fr;min-height:100%}
+.side{border-right:1px solid var(--l);background:#090d14;padding:14px 10px}
+.side h2{font-size:13px;letter-spacing:.14em;color:var(--gold);margin:4px 6px 10px}
+.side a{display:block;padding:8px 10px;border-radius:7px;color:#b8c6d6;text-decoration:none;cursor:pointer}.side a:hover{background:#121a26}.side a.on{background:#18263a;color:#fff}
+.main{padding:18px 22px;max-width:1150px}
+.card{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+h1{margin:0 0 4px;font-size:24px}h3{margin:0 0 8px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}td,th{border-bottom:1px solid var(--l);padding:6px 7px;text-align:left;vertical-align:top}th{color:var(--mut);font-weight:600}
+.tag{font-size:11px;border-radius:4px;padding:1px 6px;font-weight:700}.t-ok{background:#123d2c;color:var(--g)}.t-no{background:#3d1220;color:var(--r)}.t-cur{background:#3a2d08;color:var(--gold)}
+.f{display:grid;grid-template-columns:170px 1fr;gap:8px 12px;align-items:center}.f input,.f select,.f textarea{width:100%}
+.chips label{display:inline-flex;gap:4px;align-items:center;margin-right:12px}
+.pol{border:1px solid var(--l);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--p2);display:flex;gap:10px;align-items:center}
+.pol .n{flex:1}.ok{color:var(--g)}.no{color:var(--r)}.half{color:var(--a)}
+.msg{min-height:18px;font-size:13px;margin-top:6px}
+.lv-high{color:var(--r);font-weight:700}.lv-medium{color:var(--a);font-weight:700}.lv-low{color:var(--b)}
+.hero{border:1px solid #5a4510;border-radius:14px;padding:20px;background:linear-gradient(90deg,#171106,#0b0f16)}
+</style>
+</head>
+<body>
+<div class="lay">
+  <div class="side"><h2>DLP · КОНСОЛЬ</h2>
+    <a data-v="task" class="on">📄 Задание и ведомость</a><a data-v="per">🧭 Периметр</a><a data-v="pers">👥 Персоны и группы</a>
+    <a data-v="pol">🛡 Политики</a><a data-v="ev">📨 События (тестовый прогон)</a><a data-v="sub">🏁 Сдать модуль</a>
+    <div class="mut" style="font-size:12px;margin:16px 8px">Политики сохраняются автоматически при нажатии «Сохранить».</div></div>
+  <div class="main" id="main"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>(s==null?'':''+s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let I=null,S=null,VIEW='task',EDIT=null;
+async function api(p,o){const r=await fetch('/dlp'+p,o);const j=await r.json().catch(()=>({}));if(!r.ok)j.error=j.error||r.status;return j}
+const send=(m,p,b)=>api(p,{method:m,headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+document.querySelectorAll('.side a').forEach(a=>a.onclick=()=>{VIEW=a.dataset.v;document.querySelectorAll('.side a').forEach(x=>x.classList.toggle('on',x===a));draw()});
+async function boot(){I=await api('/info'); if(I.active){S=await api('/state')} draw()}
+const REAL=[['A','Организация работы и управление',5,'J','Оценивается экспертами на площадке','n'],
+ ['B','Установка, конфигурирование и устранение неисправностей в системе защиты от внутренних угроз',15,'M','Нужны дистрибутивы проприетарной DLP — в платформе не воспроизводится','n'],
+ ['C','Отчётность и нормативно-правовое обеспечение',7,'J+M','Пока не реализовано','n'],
+ ['D','Разработка политик безопасности в системе защиты от внутренних угроз',20,'M','Этот модуль: политики + генератор трафика + автопроверка','cur'],
+ ['E','Технологии анализа и защиты сетевого трафика',25,'M','Нужно проприетарное ПО защищённой сети — в платформе не воспроизводится','n'],
+ ['F','Технологии защиты узла и агентского мониторинга',17,'M','Пока не реализовано','n'],
+ ['G','Предотвращение инцидентов и управление событиями ИБ',11,'M','Пока не реализовано','n']];
+function draw(){const m=$('main');
+  if(!S||S.error){m.innerHTML=`<div class="hero"><div class="mut" style="letter-spacing:.2em;font-size:12px">КОМПЕТЕНЦИЯ «КОРПОРАТИВНАЯ ЗАЩИТА ОТ ВНУТРЕННИХ УГРОЗ ИБ»</div>
+    <h1>Модуль D. Разработка политик безопасности</h1><div style="color:#c9d5e2;max-width:760px">По образцу типового конкурсного задания WorldSkills Russia: вы настраиваете периметр, группы и политики DLP,
+    затем генератор трафика пропускает поток писем, веб-запросов, сообщений, печати и копирования на флешки. Должны быть выявлены все инциденты — с правильным вердиктом, уровнем и тегом — и ни одного ложного срабатывания.</div>
+    <div style="margin-top:12px"><button class="btn gold" onclick="start()">Начать модуль</button></div></div>${realTable()}${hist()}`;return}
+  if(VIEW==='task')return vTask(m); if(VIEW==='per')return vPer(m); if(VIEW==='pers')return vPers(m); if(VIEW==='pol')return vPol(m); if(VIEW==='ev')return vEv(m); if(VIEW==='sub')return vSub(m);}
+function realTable(){return `<div class="card" style="margin-top:12px"><h3>Ведомость компетенции (типовое задание WorldSkills Russia)</h3><table><tr><th>Критерий</th><th>Наименование</th><th>Баллы</th><th>Тип</th><th>В платформе</th></tr>
+  ${REAL.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td><span class="tag ${r[5]==='cur'?'t-cur':'t-no'}">${r[5]==='cur'?'доступно':'нет'}</span> <span class="mut">${r[4]}</span></td></tr>`).join('')}
+  <tr><td></td><td><b>Итого</b></td><td><b>100</b></td><td></td><td></td></tr></table></div>`}
+function hist(){return I.history.length?`<div class="card"><b>Прошлые попытки</b>${I.history.map(h=>`<div class="mut">${new Date(h.t*1000).toLocaleString('ru-RU')} · <b style="color:var(--ink)">${h.total} / 20</b></div>`).join('')}</div>`:''}
+async function start(){if(S&&!S.error&&!confirm('Начать заново? Все настройки будут сброшены.'))return;S=await send('POST','/start');VIEW='task';draw()}
+function vTask(m){m.innerHTML=`<h1>Задание модуля D</h1><div class="mut" style="margin-bottom:10px">Компания ООО «Нордвейв» (домен ${'nordwave.lab'}). Сотрудники и отделы — в разделе «Персоны». Называйте политики по номеру задания и указывайте номер задания в политике — иначе проверка невозможна.</div>
+  <div class="card"><table><tr><th>№</th><th>Задание</th><th>Баллы</th></tr>${I.tasks.map(t=>`<tr><td><b>${t.n}</b></td><td><b>${esc(t.title)}</b><div>${esc(t.text)}</div></td><td>${t.pts}</td></tr>`).join('')}<tr><td></td><td><b>Итого по модулю D</b></td><td><b>20</b></td></tr></table></div>
+  <div class="card"><b>Как работать</b><ol style="margin:6px 0 0;color:#c9d5e2"><li>Настройте периметр и группы.</li><li>Создайте политики: каналы, направление, отправители, условия (слова, регулярное выражение, типы файлов), вердикт, уровень, тег.</li>
+  <li>Запустите тестовый генератор в «События» и посмотрите, что сработало, а что нет.</li><li>Сдайте модуль — финальный генератор пропустит другой поток (данные меняются), и система выставит баллы по ведомости.</li></ol></div>
+  ${realTable()}<button class="btn g s" onclick="start()">Начать модуль заново</button>`}
+function vPer(m){const p=S.perimeter;m.innerHTML=`<h1>Периметр компании</h1><div class="card f">
+  <label>Почтовый домен</label><input id="md" value="${esc(p.mail_domain)}" placeholder="example.lab">
+  <label>Название списка веб-ресурсов</label><input id="tn" value="${esc(p.trusted_name)}">
+  <label>Ресурсы списка (по одному в строке)</label><textarea id="tr" rows="3">${esc(p.trusted.join('\n'))}</textarea>
+  <label>Исключить из перехвата почту (адреса)</label><textarea id="ex" rows="2">${esc(p.excluded.join('\n'))}</textarea></div>
+  <button class="btn ok" onclick="savePer()">Сохранить</button><div class="msg" id="pm"></div>`}
+async function savePer(){const L=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
+  const r=await send('PUT','/perimeter',{mail_domain:$('md').value,trusted_name:$('tn').value,trusted:L('tr'),excluded:L('ex')}); msg('pm',r)}
+function msg(id,r){if(r.error)$(id).innerHTML='<span class="no">'+esc(r.error)+'</span>';else{S=r;$(id).innerHTML='<span class="ok">Сохранено</span>'}}
+function vPers(m){const g=S.groups;m.innerHTML=`<h1>Персоны и группы</h1><div class="card"><table><tr><th>Логин</th><th>ФИО</th><th>Отдел</th><th>Должность</th><th>Почта</th></tr>
+  ${I.people.map(p=>`<tr><td class="mono">${p.login}</td><td>${esc(p.name)}</td><td>${esc(p.dept)}</td><td>${esc(p.title)}</td><td class="mono">${p.mail}</td></tr>`).join('')}</table></div>
+  <div class="card"><h3>Локальные группы</h3><div id="gl">${Object.entries(g).map(([k,v])=>`<div class="pol"><div class="n"><b>${esc(k)}</b><div class="mut mono">${v.join(', ')||'пусто'}</div></div><button class="btn red s" onclick="delG('${esc(k)}')">Удалить</button></div>`).join('')||'<div class="mut">Групп нет.</div>'}</div>
+  <div class="f" style="margin-top:10px"><label>Название группы</label><input id="gn"><label>Участники (логины через запятую)</label><input id="gm" class="mono"></div>
+  <div style="margin-top:8px"><button class="btn ok" onclick="addG()">Создать / обновить группу</button></div><div class="msg" id="gmm"></div></div>`}
+async function addG(){const g=Object.assign({},S.groups);const n=$('gn').value.trim();if(!n)return;g[n]=$('gm').value.split(',').map(x=>x.trim()).filter(Boolean);const r=await send('PUT','/groups',{groups:g});msg('gmm',r);if(!r.error)vPers($('main'))}
+async function delG(n){const g=Object.assign({},S.groups);delete g[n];const r=await send('PUT','/groups',{groups:g});if(!r.error){S=r;vPers($('main'))}}
+const DEST={any:'Любое',outside:'За пределы компании',outside_untrusted:'За пределы, кроме доверенных ресурсов',sites:'На указанные сайты'};
+function vPol(m){m.innerHTML=`<h1>Политики</h1><div id="pl">${S.policies.map((p,i)=>`<div class="pol"><div class="n"><b>${esc(p.name)}</b> <span class="mut">· задание ${p.task||'—'} · ${p.channels.map(c=>I.channels[c]).join(', ')}</span>
+    <div class="mut" style="font-size:12.5px">${I.verdicts[p.verdict]} · <span class="lv-${p.level}">${I.levels[p.level]}</span> · тег «${esc(p.tag)}»</div></div>
+    <button class="btn g s" onclick="editP(${i})">Изменить</button><button class="btn red s" onclick="delP(${i})">Удалить</button></div>`).join('')||'<div class="mut">Политик пока нет.</div>'}</div>
+  <button class="btn" onclick="editP(-1)">+ Новая политика</button><div id="ed"></div><div class="msg" id="polm"></div>`}
+function editP(i){EDIT=i;const p=i>=0?S.policies[i]:{name:'',task:'',channels:[],dest:'outside',sites:'',senders:{type:'any',value:''},exclude_dept:'',terms:[],regex:'',file_ext:'',verdict:'block',level:'high',tag:''};
+  const opt=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${esc(t)}</option>`).join('');
+  $('ed').innerHTML=`<div class="card" style="margin-top:12px;border-color:var(--b)"><h3>${i>=0?'Изменить':'Новая'} политика</h3><div class="f">
+   <label>Название</label><input id="pn" value="${esc(p.name)}" placeholder="Политика 2"><label>Номер задания</label><input id="pt" type="number" min="1" max="8" value="${p.task||''}">
+   <label>Каналы</label><div class="chips">${Object.entries(I.channels).map(([k,t])=>`<label><input type="checkbox" class="pc" value="${k}" ${p.channels.includes(k)?'checked':''}>${t}</label>`).join('')}</div>
+   <label>Направление</label><select id="pd">${opt(DEST,p.dest)}</select><label>Сайты (для «на указанные сайты»)</label><input id="ps" value="${esc(p.sites)}" placeholder="site1.example, site2.example">
+   <label>Отправители</label><div style="display:flex;gap:6px"><select id="pst">${opt({any:'Все',dept:'Отдел',group:'Группа персон',persons:'Конкретные логины'},p.senders.type)}</select><input id="psv" value="${esc(p.senders.value||'')}" placeholder="Бухгалтерия / Подозрительные / login1,login2"></div>
+   <label>Исключить отдел</label><select id="pex"><option value="">—</option>${I.depts.map(d=>`<option ${d===p.exclude_dept?'selected':''}>${d}</option>`).join('')}</select>
+   <label>Слова (по одному в строке, без учёта регистра)</label><textarea id="pw" rows="3">${esc(p.terms.join('\n'))}</textarea>
+   <label>Регулярное выражение</label><input id="prx" class="mono" value="${esc(p.regex)}" placeholder="\\d{3}-\\d{3}">
+   <label>Типы файлов</label><input id="pf" value="${esc(p.file_ext)}" placeholder="xlsx,zip">
+   <label>Вердикт</label><select id="pv">${opt(I.verdicts,p.verdict)}</select><label>Уровень нарушения</label><select id="pl2">${opt(I.levels,p.level)}</select>
+   <label>Тег</label><input id="ptg" value="${esc(p.tag)}"></div>
+   <div style="margin-top:10px;display:flex;gap:8px"><button class="btn ok" onclick="saveP()">Сохранить политику</button><button class="btn g" onclick="$('ed').innerHTML=''">Отмена</button></div>
+   <div class="mut" style="font-size:12.5px;margin-top:8px">Все условия объединяются через «И». Если заданы слова — достаточно любого из них. Регулярные выражения — синтаксис Python (re), без учёта регистра.</div></div>`}
+async function saveP(){const p={name:$('pn').value,task:+$('pt').value||0,channels:[...document.querySelectorAll('.pc:checked')].map(x=>x.value),dest:$('pd').value,sites:$('ps').value,
+  senders:{type:$('pst').value,value:$('psv').value},exclude_dept:$('pex').value,terms:$('pw').value.split('\n').map(x=>x.trim()).filter(Boolean),regex:$('prx').value,file_ext:$('pf').value,verdict:$('pv').value,level:$('pl2').value,tag:$('ptg').value};
+  const pols=S.policies.slice(); if(EDIT>=0)pols[EDIT]=p;else pols.push(p); const r=await send('PUT','/policies',{policies:pols}); if(r.error){$('polm').innerHTML='<span class="no">'+esc(r.error)+'</span>';return} S=r; vPol($('main')); $('polm').innerHTML='<span class="ok">Сохранено</span>'}
+async function delP(i){if(!confirm('Удалить политику?'))return;const pols=S.policies.slice();pols.splice(i,1);const r=await send('PUT','/policies',{policies:pols});if(!r.error){S=r;vPol($('main'))}}
+function vEv(m){const P=S.practice;m.innerHTML=`<h1>События — тестовый прогон</h1><div class="mut">Генератор отправляет учебный поток трафика через ваши политики. Ответов система не показывает — только то, что сработало, как в настоящей консоли.</div>
+  <div style="margin:10px 0"><button class="btn" onclick="practice()">Запустить тестовый генератор</button> <span class="mut">${P?'последний прогон: '+new Date(P.t*1000).toLocaleTimeString('ru-RU'):''}</span>
+  <select id="ef" onchange="vEv($('main'))" style="margin-left:10px"><option value="">все события</option><option value="fired">со срабатыванием</option><option value="none">без срабатывания</option><option value="nx">не перехвачены</option></select></div>
+  ${P?`<div class="card"><table><tr><th>ID</th><th>Канал</th><th>Отправитель → получатель</th><th>Содержимое</th><th>Сработало</th></tr>${P.events.filter(e=>{const f=($('ef')||{}).value;return !f||(f==='fired'&&e.fired.length)||(f==='none'&&e.intercepted&&!e.fired.length)||(f==='nx'&&!e.intercepted)}).map(e=>`<tr><td class="mono">${e.id}</td><td>${I.channels[e.ch]}</td>
+   <td class="mono" style="font-size:12px">${esc(e.from)} → ${esc(e.to)}</td><td>${esc(e.text)}${e.files.length?`<div class="mut mono">📎 ${e.files.map(esc).join(', ')}</div>`:''}</td>
+   <td>${!e.intercepted?'<span class="mut">не перехвачено</span>':(e.fired.map(f=>`<div>${esc(f.name)}: ${I.verdicts[f.verdict]}, <span class="lv-${f.level}">${I.levels[f.level]}</span>, «${esc(f.tag)}»</div>`).join('')||'<span class="mut">—</span>')}</td></tr>`).join('')}</table></div>`:''}`;
+  const f=$('ef'); if(f&&window._ef)f.value=window._ef; if(f)f.onchange=()=>{window._ef=f.value;vEv($('main'))}}
+async function practice(){const r=await send('POST','/practice');if(r.error)return alert(r.error);S=r;vEv($('main'))}
+function vSub(m){const R=S.result; if(!R){m.innerHTML=`<h1>Сдать модуль</h1><div class="card">После сдачи финальный генератор пропустит новый поток трафика (другие паспорта, другие получатели, другие файлы), и будет выставлена оценка по ведомости. Изменить политики после сдачи нельзя.</div>
+   <button class="btn gold" onclick="submitM()">Сдать модуль D</button>`;return}
+  m.innerHTML=`<h1>Ведомость модуля D: ${R.total} / 20</h1><div class="card"><table><tr><th>№</th><th>Задание</th><th>Результат проверки</th><th>Балл</th></tr>
+   ${R.rows.map(r=>`<tr><td><b>${r.n}</b></td><td>${esc(I.tasks[r.n-1].title)}</td><td>${esc(r.detail)}</td><td class="${r.got>=r.pts?'ok':(r.got>0?'half':'no')}"><b>${r.got} / ${r.pts}</b></td></tr>`).join('')}</table></div>
+   <div class="card"><h3>Разбор финального прогона</h3><table><tr><th>ID</th><th>Событие</th><th>Ожидалось</th><th>Сработало</th></tr>
+   ${R.review.filter(e=>e.truth!==0||e.fired.length).map(e=>{const exp=e.truth===-1?'не перехватывать (почта директора)':e.truth?('задание '+e.truth):'легальное — без срабатываний';const okk=e.truth===-1?!e.intercepted:(e.truth?e.fired.some(f=>f.task===e.truth):!e.fired.length);
+    return `<tr><td class="mono">${e.id}</td><td>${I.channels[e.ch]} · <span class="mono" style="font-size:12px">${esc(e.from)} → ${esc(e.to)}</span><div>${esc(e.text)}</div>${e.files.length?`<div class="mut mono">📎 ${e.files.map(esc).join(', ')}</div>`:''}${e.note?`<div class="mut">(${esc(e.note)})</div>`:''}</td><td>${exp}</td><td class="${okk?'ok':'no'}">${!e.intercepted?'не перехвачено':(e.fired.map(f=>esc(f.name)).join(', ')||'—')}</td></tr>`}).join('')}</table></div>
+   <button class="btn" onclick="start()">Новая попытка</button>`}
+async function submitM(){if(!confirm('Сдать модуль? Изменить политики будет нельзя.'))return;const r=await send('POST','/submit');if(r.error)return alert(r.error);S=r;vSub($('main'))}
+boot();
+</script>
+</body>
+</html>

@@ -47,6 +47,7 @@ from .investigate import router as inv_router  # noqa: E402
 from .champ import router as champ_router  # noqa: E402
 from .soc import router as soc_router  # noqa: E402
 from .redblue import router as rb_router  # noqa: E402
+from .dlp import router as dlp_router  # noqa: E402
 
 app = FastAPI(title="CYBERLAB X terminal")
 app.mount("/img", StaticFiles(directory=str(Path(__file__).parent / "static" / "img")), name="img")
@@ -58,6 +59,7 @@ app.include_router(inv_router)
 app.include_router(champ_router)
 app.include_router(soc_router)
 app.include_router(rb_router)
+app.include_router(dlp_router)
 LEARN_HTML = (Path(__file__).parent / "learn.html").read_text()
 CAREER_HTML = (Path(__file__).parent / "career.html").read_text()
 WARROOM_HTML = (Path(__file__).parent / "warroom.html").read_text()
@@ -66,6 +68,7 @@ CHAMP_HTML = (Path(__file__).parent / "championship.html").read_text()
 SOC_HTML = (Path(__file__).parent / "soc.html").read_text()
 CHAMP_MAT_HTML = (Path(__file__).parent / "champ_materials.html").read_text()
 RB_HTML = (Path(__file__).parent / "redblue.html").read_text()
+DLP_HTML = (Path(__file__).parent / "dlp.html").read_text()
 
 
 @app.on_event("startup")
@@ -78,7 +81,7 @@ def healthz():
     return {"status": "ok", "shell": SHELL}
 
 
-NAV_ITEMS = [("/", "Главная"), ("/championship", "🏆 Чемпионат"), ("/redblue", "⚔ Red vs Blue"),
+NAV_ITEMS = [("/", "Главная"), ("/championship", "🏆 Чемпионат"), ("/redblue", "⚔ Red vs Blue"), ("/dlp-module", "🛡 Защита от ВУ (DLP)"),
              ("/soc-shift", "🎧 SOC-смена"), ("/investigate", "🔎 Расследования"), ("/warroom", "🚨 War Room"),
              ("/career", "🎓 Карьера"), ("/arena", "Быстрая практика")]
 NAV = ("<style>html{margin-top:40px!important;height:calc(100% - 40px)!important}"
@@ -132,6 +135,11 @@ async def championship_page():
 @app.get("/championship/materials", response_class=HTMLResponse)
 async def champ_materials_page():
     return HTMLResponse(_inject(CHAMP_MAT_HTML))
+
+
+@app.get("/dlp-module", response_class=HTMLResponse)
+async def dlp_page():
+    return HTMLResponse(_inject(DLP_HTML))
 
 
 @app.get("/redblue", response_class=HTMLResponse)
