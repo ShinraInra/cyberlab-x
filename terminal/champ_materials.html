@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Материалы чемпионата</title>
+<style>
+:root{--bg:#080b11;--p:#0f151f;--l:#223146;--ink:#dde6f0;--mut:#8394a8;--gold:#e0b341;--g:#3ddc97;--r:#ff6b7a;--b:#7cc4ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,Arial}
+.wrap{max-width:1040px;margin:0 auto;padding:22px 16px 60px}
+h1{margin:6px 0}h2{margin:34px 0 8px;padding-top:10px;border-top:1px solid var(--l)}h3{margin:20px 0 6px;color:var(--b)}
+.kick{letter-spacing:.2em;font-size:12px;color:var(--gold)}
+nav{position:sticky;top:0;background:rgba(8,11,17,.96);padding:10px 0;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--l);z-index:2}
+nav a{color:var(--ink);text-decoration:none;border:1px solid var(--l);border-radius:20px;padding:4px 12px;font-size:13px}nav a:hover{border-color:var(--gold)}
+pre{background:#05080d;border:1px solid var(--l);border-radius:8px;padding:10px 12px;overflow:auto;font:13px/1.5 ui-monospace,Consolas,monospace;color:#cfe3f5}
+code{font-family:ui-monospace,Consolas,monospace;background:#101a27;padding:1px 5px;border-radius:4px;font-size:13px}
+.box{background:var(--p);border:1px solid var(--l);border-radius:10px;padding:12px 14px;margin:10px 0}
+.warn{border-color:#6b5412;background:#17130a}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--l);padding:6px;text-align:left;vertical-align:top}th{color:var(--mut)}
+.tag{font-size:11px;font-weight:700;border-radius:4px;padding:1px 6px;background:#16324a;color:var(--b)}
+a.btn{background:#8a6a12;color:#fff;border-radius:7px;padding:7px 13px;text-decoration:none;font-weight:600}
+</style>
+</head>
+<body><div class="wrap">
+<div class="kick">ЧЕМПИОНАТ · МЕТОДИЧЕСКИЕ МАТЕРИАЛЫ</div>
+<h1>Как выполнять модули</h1>
+<p style="color:#c2d0de">Здесь всё, что нужно для прохождения: где лежат файлы, что проверяет эксперт по каждому критерию и какими командами это делается.
+Читайте перед стартом и держите открытым во время работы. <a class="btn" href="/championship">← К заданию</a></p>
+<nav><a href="#start">Начало работы</a><a href="#a">A. Сервер</a><a href="#b">B. Веб-аудит</a><a href="#c">C. Расследование</a><a href="#d">D. Реагирование</a><a href="#e">E. Отчёт</a><a href="#linux">Шпаргалка Linux</a></nav>
+
+<h2 id="start">Начало работы</h2>
+<div class="box">
+<b>Где что лежит.</b> В терминале на странице чемпионата (или в комплекте для ноутбука) всё находится в папке <code>~/champ</code>:
+<pre>~/champ/
+├── ЗАДАНИЕ.md           — задание целиком
+├── answers.json  report.md — ответы модуля C и отчёт (для сдачи с ноутбука)
+├── srv-web01/           — файлы сервера, который вы защищаете (его корень «/»)
+│   ├── etc/ssh/sshd_config
+│   ├── etc/iptables/rules.v4
+│   ├── etc/sudoers.d/90-staff
+│   ├── etc/services.enabled
+│   ├── etc/shadow  etc/passwd  etc/login.defs
+│   ├── opt/scripts/backup.sh
+│   ├── var/www/html/     — сайт
+│   ├── var/spool/cron/crontabs/
+│   ├── home/admin/.ssh/
+│   ├── backups/          — сюда кладёте резервную копию
+│   └── tmp/
+├── evidence/            — улики: auth.log, access.log, capture.pcap
+└── keys/                — ключ администратора и токен консоли больницы</pre>
+Сервер <code>srv-web01</code> представлен своими конфигурационными файлами: вы правите их так же, как на настоящем Debian, а эксперт (автопроверка) читает и проверяет их.
+Путь <code>/etc/ssh/sshd_config</code> на «сервере» = <code>~/champ/srv-web01/etc/ssh/sshd_config</code>.
+</div>
+<div class="box"><b>Как начисляются баллы.</b> Тип <span class="tag">M</span> — измеримый критерий: выполнен полностью или нет (0 или полный балл).
+Тип <span class="tag">J</span> — экспертная оценка (отчёт). Нажимайте «Проверить всё» сколько угодно раз — ведомость пересчитывается.
+Подсказка уменьшает балл за задание вдвое.</div>
+<div class="box"><b>Работа с ноутбука.</b> «Комплект» → скачать zip → распаковать → выполнить задание у себя → упаковать папку обратно
+командой <code>tar czf submission.tar.gz srv-web01 answers.json report.md</code> (внутри распакованной папки) → «Сдать с ноутбука». Ответы модуля C — в <code>answers.json</code>, отчёт — в <code>report.md</code> (разделы <code>## …</code> уже размечены).</div>
+
+<h2 id="a">Модуль A. Администрирование и защита сервера — 25 баллов</h2>
+<table><tr><th>№</th><th>Что требуется</th><th>Как сделать</th></tr>
+<tr><td>A1</td><td>root не входит по SSH</td><td>В <code>etc/ssh/sshd_config</code> строка <code>PermitRootLogin no</code></td></tr>
+<tr><td>A2</td><td>Вход по паролю отключён</td><td><code>PasswordAuthentication no</code></td></tr>
+<tr><td>A3</td><td>Ключ администратора установлен</td><td>Скопировать <code>keys/admin_ed25519.pub</code> в <code>home/admin/.ssh/authorized_keys</code>, права: каталог <code>.ssh</code> — 700, файл — 600</td></tr>
+<tr><td>A4–A7</td><td>Межсетевой экран</td><td>Переписать <code>etc/iptables/rules.v4</code> (см. образец ниже)</td></tr>
+<tr><td>A8</td><td>Стажёр без sudo на всё</td><td>Удалить строку <code>intern ALL=(ALL) NOPASSWD: ALL</code> из <code>etc/sudoers.d/90-staff</code></td></tr>
+<tr><td>A9</td><td>Лишние службы</td><td>Убрать <code>telnet</code> и <code>vsftpd</code> из <code>etc/services.enabled</code>, нужные (ssh, nginx, postgresql, cron, rsyslog) оставить</td></tr>
+<tr><td>A10</td><td>Права файлов</td><td><code>chmod 640 etc/shadow</code>, <code>chmod 750 opt/scripts/backup.sh</code></td></tr>
+<tr><td>A11</td><td>Парольная политика</td><td>В <code>etc/login.defs</code>: <code>PASS_MAX_DAYS 90</code>, <code>PASS_MIN_LEN 12</code></td></tr>
+<tr><td>A12</td><td>Резервная копия + SHA-256</td><td>Архив сайта в <code>backups/</code> и рядом файл контрольной суммы</td></tr></table>
+
+<h3>Пример: правка sshd_config</h3>
+<pre>cd ~/champ/srv-web01
+grep -nE 'PermitRootLogin|PasswordAuthentication' etc/ssh/sshd_config
+sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' etc/ssh/sshd_config
+sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' etc/ssh/sshd_config
+# или вручную: nano etc/ssh/sshd_config  (Ctrl+O — сохранить, Ctrl+X — выйти)</pre>
+
+<h3>Пример: ключ и права</h3>
+<pre>mkdir -p home/admin/.ssh
+cat ../keys/admin_ed25519.pub &gt;&gt; home/admin/.ssh/authorized_keys
+chmod 700 home/admin/.ssh &amp;&amp; chmod 600 home/admin/.ssh/authorized_keys
+ls -la home/admin/.ssh</pre>
+
+<h3>Межсетевой экран: образец rules.v4 (формат iptables-save)</h3>
+<p>Требования: всё входящее по умолчанию запрещено; ответы на уже установленные соединения разрешены; сайт (80, 443) доступен всем;
+SSH (22) — только из сети управления <code>10.66.0.0/24</code>; PostgreSQL (5432) снаружи недоступна; loopback разрешён.
+Проверка выполняется тестовыми пакетами — важен порядок правил (первое совпавшее срабатывает).</p>
+<pre>*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+-A INPUT -i lo -j ACCEPT
+-A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+-A INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT
+-A INPUT -p tcp -s 10.66.0.0/24 --dport 22 -j ACCEPT
+COMMIT</pre>
+<p>Кнопка «Проверить всё» покажет номер строки, если в файле синтаксическая ошибка. На настоящем сервере файл применяется командой <code>iptables-restore &lt; /etc/iptables/rules.v4</code>.</p>
+
+<h3>Резервная копия и контрольная сумма</h3>
+<pre>cd ~/champ/srv-web01
+tar czf backups/www-$(date +%F).tar.gz -C var/www html
+cd backups &amp;&amp; sha256sum www-*.tar.gz &gt; SHA256SUMS &amp;&amp; cat SHA256SUMS
+sha256sum -c SHA256SUMS    # проверка: должно быть «OK»</pre>
+
+<h2 id="b">Модуль B. Аудит защищённости веб-приложения — 20 баллов</h2>
+<div class="box warn">Цель — только учебный сайт «Горбольница №7» внутри лаборатории: из терминала <code>http://hospital:8070</code>, в браузере — адрес на странице задания.
+Другие адреса недоступны и проверять их запрещено.</div>
+<p>Для каждой уязвимости нужно найти её на сайте, подтвердить и сдать флаг <code>CLX{…}</code> в поле задания. Ниже — что это за классы уязвимостей и на что смотреть.</p>
+<table><tr><th>№</th><th>Класс уязвимости</th><th>Что изучить</th><th>Как устраняется (пригодится в D5 и отчёте)</th></tr>
+<tr><td>B1</td><td>SQL-инъекция</td><td>Как поиск услуг реагирует на необычные символы в запросе; какие ошибки возвращает</td><td>Параметризованные запросы</td></tr>
+<tr><td>B2</td><td>IDOR — нет проверки владельца объекта</td><td>Открываются ли чужие карты, если поменять номер</td><td>Проверка, что объект принадлежит пользователю</td></tr>
+<tr><td>B3</td><td>Обход пути (path traversal)</td><td>Как <code>/download</code> обрабатывает имя файла</td><td>Белый список имён, нормализация пути</td></tr>
+<tr><td>B4</td><td>Доверие данным клиента</td><td>Откуда страница администратора берёт роль (cookies в инструментах разработчика F12)</td><td>Роль хранится и проверяется на сервере</td></tr>
+<tr><td>B5</td><td>Утечка в метаданных</td><td>Текстовые блоки и метаданные снимка</td><td>Очистка метаданных перед публикацией</td></tr>
+<tr><td>B6</td><td>Забытые файлы</td><td><code>robots.txt</code> и то, что в нём перечислено</td><td>Не хранить копии в веб-каталоге</td></tr></table>
+<h3>Инструменты в терминале</h3>
+<pre>curl -s http://hospital:8070/                   # страница
+curl -si http://hospital:8070/robots.txt        # -i покажет заголовки ответа
+curl -s 'http://hospital:8070/api/search?q=терапия'
+curl -s -b 'role=...' http://hospital:8070/admin  # отправить свою cookie
+curl -s -o scan.png http://hospital:8070/static/scans/chest-xray.png &amp;&amp; strings scan.png | less
+file scan.png</pre>
+
+<h2 id="c">Модуль C. Расследование инцидента — 20 баллов</h2>
+<p>Улики: <code>~/champ/evidence/</code>. Ответы вводятся в поля модуля C (или в <code>answers.json</code>). Каждый ответ — 2,5 балла.</p>
+<h3>auth.log — журнал входов</h3>
+<pre>cd ~/champ/evidence
+less auth.log                                     # просмотр (q — выход, / — поиск)
+grep 'Failed password' auth.log | head            # неудачные попытки
+grep 'Failed password' auth.log | awk '{print $(NF-3)}' | sort | uniq -c | sort -rn   # сколько с каждого IP
+grep -c 'Failed password.*from 203.0.113.X' auth.log   # число попыток с конкретного адреса
+grep 'Accepted' auth.log                          # успешные входы: время, пользователь, IP
+grep -i crontab auth.log                          # изменения расписания</pre>
+<p>Учётные записи пользователей cron хранятся в <code>/var/spool/cron/crontabs/&lt;имя&gt;</code> — на стенде это <code>srv-web01/var/spool/cron/crontabs/</code>.</p>
+<pre>cat ~/champ/srv-web01/var/spool/cron/crontabs/*    # какая команда запускается
+sha256sum ~/champ/srv-web01/tmp/.cache/u.sh        # хеш скрипта</pre>
+<h3>capture.pcap — сетевой трафик</h3>
+<pre>tcpdump -r capture.pcap -nn | head               # обзор
+tcpdump -r capture.pcap -nn port 53               # DNS-запросы: какие домены
+tcpdump -r capture.pcap -nn -A port 80 | less     # содержимое HTTP (заголовки, имена файлов)</pre>
+<h3>access.log — журнал веб-сервера</h3>
+<pre>awk '{print $1}' access.log | sort | uniq -c | sort -rn | head   # самые активные адреса
+grep ' 500 ' access.log | head                                    # ошибки сервера</pre>
+
+<h2 id="d">Модуль D. Реагирование — 20 баллов</h2>
+<table><tr><th>№</th><th>Что требуется</th><th>Как сделать</th></tr>
+<tr><td>D1</td><td>Заблокировать IP злоумышленника, сайт для остальных работает</td><td>В <code>rules.v4</code> правило <code>-A INPUT -s &lt;IP&gt; -j DROP</code> <b>выше</b> правила для 80/443</td></tr>
+<tr><td>D2</td><td>Удалить закрепление, сохранить легитимное задание</td><td>В crontab пользователя удалить только вредоносную строку; <code>backup.sh</code> не трогать</td></tr>
+<tr><td>D3</td><td>Заблокировать скомпрометированную учётку</td><td>В <code>etc/shadow</code> поставить <code>!</code> в начало хеша (так делает <code>usermod -L</code>)</td></tr>
+<tr><td>D4</td><td>Убрать скрипт и сохранить для экспертизы</td><td>Переместить из <code>tmp/.cache/</code> в <code>srv-web01/quarantine/</code> без изменений (хеш должен совпасть)</td></tr>
+<tr><td>D5</td><td>Закрыть уязвимости сайта (10 баллов)</td><td>Консоль администратора больницы — см. ниже. Проверка — повторной атакой</td></tr></table>
+<pre>cd ~/champ/srv-web01
+# D3: заблокировать учётку (подставьте имя пользователя)
+sed -i 's/^deploy:\([^!]\)/deploy:!\1/' etc/shadow &amp;&amp; grep '^deploy:' etc/shadow
+# D4: карантин
+mkdir -p quarantine &amp;&amp; mv tmp/.cache/u.sh quarantine/ &amp;&amp; sha256sum quarantine/u.sh</pre>
+<h3>D5: консоль администратора сайта больницы</h3>
+<p>Токен лежит в <code>~/champ/keys/hospital_ops.token</code>, описание — в <code>keys/README.txt</code>.</p>
+<pre>TOKEN=$(cat ~/champ/keys/hospital_ops.token)
+curl -s -H "X-Ops-Token: $TOKEN" http://hospital:8070/ops/hardening        # текущие настройки защиты
+curl -s -X PUT -H "X-Ops-Token: $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"имя_настройки": true}' http://hospital:8070/ops/hardening       # включить защиту</pre>
+<p>Названия настроек видны в ответе GET. Включайте те, что закрывают уязвимости, найденные в модуле B, и снова нажимайте «Проверить всё».</p>
+
+<h2 id="e">Модуль E. Отчёт об инциденте — 15 баллов</h2>
+<p>Шесть разделов, каждый — по существу (не меньше 40 символов). Эксперт оценивает структуру (6), точность фактов (6) и рекомендации (3).</p>
+<table><tr><th>Раздел</th><th>Что написать</th></tr>
+<tr><td>Краткое резюме</td><td>Что случилось, когда, масштаб, текущий статус — 3–5 предложений для руководителя</td></tr>
+<tr><td>Хронология</td><td>Время → событие: начало подбора, успешный вход, закрепление, вывод данных, ваши действия</td></tr>
+<tr><td>Затронутые системы и данные</td><td>Сервер, учётная запись, какой файл утёк</td></tr>
+<tr><td>Индикаторы компрометации</td><td>IP, домен, путь файла, SHA-256 — точно как в уликах</td></tr>
+<tr><td>Принятые меры</td><td>Блокировка, удаление закрепления, карантин, закрытие уязвимостей</td></tr>
+<tr><td>Рекомендации</td><td>Минимум 3 направления: доступ по ключам, мониторинг входов, сегментация, обновления, обучение и т. д.</td></tr></table>
+
+<h2 id="linux">Шпаргалка Linux</h2>
+<table><tr><th>Команда</th><th>Назначение</th></tr>
+<tr><td><code>cd</code>, <code>ls -la</code>, <code>pwd</code>, <code>tree -L 2</code></td><td>Навигация, список с правами</td></tr>
+<tr><td><code>cat</code>, <code>less</code>, <code>head -n 20</code>, <code>tail -n 20</code></td><td>Просмотр файлов</td></tr>
+<tr><td><code>nano файл</code></td><td>Редактор: Ctrl+O — сохранить, Ctrl+X — выйти, Ctrl+W — поиск</td></tr>
+<tr><td><code>grep -n 'текст' файл</code>, <code>grep -c</code>, <code>grep -v</code></td><td>Поиск строк, подсчёт, исключение</td></tr>
+<tr><td><code>sed -i 's/было/стало/' файл</code></td><td>Замена в файле</td></tr>
+<tr><td><code>awk '{print $1}'</code>, <code>sort | uniq -c | sort -rn</code></td><td>Столбцы и частоты</td></tr>
+<tr><td><code>chmod 600 файл</code>, <code>stat -c '%a %n' файл</code></td><td>Права и их проверка</td></tr>
+<tr><td><code>sha256sum</code>, <code>file</code>, <code>strings</code></td><td>Хеш, тип, текст в двоичном файле</td></tr>
+<tr><td><code>tar czf a.tar.gz папка</code>, <code>tar tzf a.tar.gz</code></td><td>Архив и его содержимое</td></tr>
+<tr><td><code>ip a</code>, <code>ss -tulpn</code>, <code>curl -si URL</code></td><td>Сеть, порты, HTTP-запрос</td></tr></table>
+</div></body></html>

@@ -668,6 +668,7 @@ def _new_state():
 async def start():
     with _lock:
         build_stand(ROOT, facts())
+        (ROOT / "ЗАДАНИЕ.md").write_text(_task_md())
         s = _new_state(); _save(s)
     try:
         async with httpx.AsyncClient(timeout=10) as c:

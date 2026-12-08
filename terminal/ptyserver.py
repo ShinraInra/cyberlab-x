@@ -62,6 +62,7 @@ WARROOM_HTML = (Path(__file__).parent / "warroom.html").read_text()
 INVESTIGATE_HTML = (Path(__file__).parent / "investigate.html").read_text()
 CHAMP_HTML = (Path(__file__).parent / "championship.html").read_text()
 SOC_HTML = (Path(__file__).parent / "soc.html").read_text()
+CHAMP_MAT_HTML = (Path(__file__).parent / "champ_materials.html").read_text()
 
 
 @app.on_event("startup")
@@ -102,6 +103,11 @@ async def investigate_page():
 @app.get("/championship", response_class=HTMLResponse)
 async def championship_page():
     return HTMLResponse(_inject(CHAMP_HTML))
+
+
+@app.get("/championship/materials", response_class=HTMLResponse)
+async def champ_materials_page():
+    return HTMLResponse(CHAMP_MAT_HTML)
 
 
 @app.get("/soc-shift", response_class=HTMLResponse)

@@ -71,6 +71,7 @@ td.pts{white-space:nowrap;font-weight:700}.ok{color:var(--g)}.no{color:var(--r)}
     <div class="mc"><b>C · 20</b><div>Расследование инцидента</div></div>
     <div class="mc"><b>D · 20</b><div>Реагирование и восстановление</div></div>
     <div class="mc"><b>E · 15</b><div>Отчёт</div></div></div>
+  <div class="card" style="border-color:#6b5412;display:flex;gap:14px;align-items:center"><div style="font-size:30px">📘</div><div style="flex:1"><b>Сначала прочитайте материалы</b><div class="mut">Где лежат файлы, что проверяет каждый критерий, образцы команд и конфигураций, шпаргалка Linux.</div></div><a class="btn gold" href="/championship/materials" target="_blank">Открыть материалы</a></div>
   <div class="card"><b>Как это устроено</b>
     <ul style="color:#c2d0de;margin:8px 0 0">
       <li>У каждого модуля — таблица критериев, как в ведомости экспертов: что проверяется, тип (<b>M</b> — измеримый, <b>J</b> — судейский) и балл.</li>
@@ -88,6 +89,7 @@ td.pts{white-space:nowrap;font-weight:700}.ok{color:var(--g)}.no{color:var(--r)}
     <span style="flex:1"></span>
     <span class="tot">Ведомость: <b id="total">0</b> / 100</span>
     <button class="btn s g" onclick="refresh(true)">↻ Проверить всё</button>
+    <a class="btn s gold" href="/championship/materials" target="_blank">📘 Материалы</a>
     <button class="btn s g" onclick="$('net').style.display='block'">🗺 Схема сети</button>
     <a class="btn s g" href="/champ/kit.zip">⬇ Комплект</a>
     <label class="btn s g" style="margin:0">⬆ Сдать с ноутбука<input type="file" accept=".gz,.tgz,.tar" style="display:none" onchange="upload(this)"></label>
