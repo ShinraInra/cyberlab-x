@@ -236,6 +236,32 @@ async def ops_put(request: Request):
     return {"ok": True, "hardening": cfg}
 
 
+@app.post("/ops/checkflag")
+async def ops_checkflag(request: Request):
+    """Red vs Blue referee: which flag (if any) a submitted string is. Token-protected; never reveals flags."""
+    if not _ops_ok(request):
+        return JSONResponse({"error": "нужен заголовок X-Ops-Token"}, status_code=401)
+    try:
+        got = str((await request.json()).get("flag", "")).strip()
+    except Exception:
+        got = ""
+    key = next((k for k, v in FLAGS.items() if got and hmac.compare_digest(got.encode(), v.encode())), None)
+    return {"match": key}
+
+
+@app.get("/ops/accesslog")
+def ops_accesslog(request: Request, limit: int = 2000):
+    """Tail of the target's access log for the defending team (token-protected)."""
+    if not _ops_ok(request):
+        return JSONResponse({"error": "нужен заголовок X-Ops-Token"}, status_code=401)
+    try:
+        lines = ACCESS_LOG.read_text(errors="replace").splitlines()
+    except FileNotFoundError:
+        lines = []
+    lines = [ln for ln in lines if '"GET /ops/' not in ln and '"POST /ops/' not in ln and '"PUT /ops/' not in ln and " /ws/" not in ln]
+    return {"lines": lines[-max(1, min(limit, 5000)):]}
+
+
 @app.get("/healthz")
 def healthz():
     return {"status": "ok", "site": "hospital-7"}

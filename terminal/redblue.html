@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CYBERLAB X · Red vs Blue</title>
+<!-- ARENA_CONFIG -->
+<link rel="stylesheet" href="/vendor/xterm.min.css">
+<style>
+:root{--bg:#06080d;--p:#0e131c;--l:#212c3c;--ink:#e2e9f1;--mut:#8293a7;--red:#ff4d5e;--red2:#5a1420;--blue:#4da3ff;--blue2:#0f2e52;--g:#3ddc97;--gold:#e0b341}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,Arial}
+button,input,select{font:inherit;color:inherit}
+.btn{border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;color:#fff;background:#24344a}.btn:hover{filter:brightness(1.15)}
+.btn.r{background:#b3202f}.btn.b{background:#1b62b0}.btn.s{padding:4px 10px;font-size:12.5px}.btn:disabled{opacity:.45;cursor:default}
+input,select{background:#0a0f17;border:1px solid var(--l);border-radius:7px;padding:7px 9px}
+.mut{color:var(--mut)}.mono{font-family:ui-monospace,Consolas,monospace}
+/* scoreboard */
+.sb{display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;border-bottom:1px solid var(--l)}
+.side{padding:14px 20px;display:flex;align-items:center;gap:14px}
+.side.red{background:linear-gradient(90deg,#3a0b14,#14080c)}.side.blue{background:linear-gradient(270deg,#0b2645,#080d16);justify-content:flex-end;text-align:right}
+.side .n{font-size:13px;letter-spacing:.2em;font-weight:800}.side.red .n{color:var(--red)}.side.blue .n{color:var(--blue)}
+.side .sc{font-size:44px;font-weight:900;line-height:1}
+.mid{padding:10px 26px;text-align:center;background:#0a0e15;border-left:1px solid var(--l);border-right:1px solid var(--l)}
+.timer{font:800 30px ui-monospace,monospace}
+.vg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:10px 14px;border-bottom:1px solid var(--l)}
+.v{border:1px solid var(--l);border-radius:8px;padding:7px 9px;font-size:12.5px;background:var(--p)}
+.v b{display:block;font-size:11px;letter-spacing:.08em;margin-bottom:2px}
+.v.cap{border-color:var(--red);background:#2a0c12}.v.cl{border-color:var(--blue);background:#0b2140}.v.cap.cl{background:linear-gradient(90deg,#2a0c12,#0b2140)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100vh - 190px)}
+.main{padding:14px;min-width:0}.feed{border-left:1px solid var(--l);padding:12px;overflow:auto;max-height:calc(100vh - 190px)}
+.ev{padding:6px 0;border-bottom:1px solid #151d29;font-size:13px}.ev .t{font-family:ui-monospace,monospace;color:var(--mut);margin-right:6px}
+.ev.red{color:#ffb3bb}.ev.blue{color:#b5d8ff}.ev.ref{color:var(--gold)}
+.box{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:14px;margin-bottom:12px}
+.box h3{margin:0 0 8px}
+#term{height:420px;background:#000;border-radius:8px;padding:6px}
+.logs{height:360px;overflow:auto;background:#05080c;border:1px solid var(--l);border-radius:8px;font:12px/1.5 ui-monospace,Consolas,monospace}
+.logs div{padding:1px 8px;white-space:pre-wrap;word-break:break-all;cursor:pointer}.logs div:hover{background:#101c2c}
+.hk{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #151d29}
+.lobby{max-width:980px;margin:0 auto;padding:24px 16px}
+.hero{border-radius:16px;padding:26px;border:1px solid var(--l);background:linear-gradient(100deg,#3a0b14 0%,#0d1018 48%,#0b2645 100%)}
+.hero h1{margin:4px 0 8px;font-size:34px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.card{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:16px}
+.pin{font:900 40px ui-monospace,monospace;letter-spacing:.15em}
+.msg{min-height:18px;font-size:13px;margin-top:6px}
+.win{font-size:28px;font-weight:900;margin:6px 0}
+@media(max-width:1000px){.wrap{grid-template-columns:1fr}.vg{grid-template-columns:repeat(3,1fr)}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="lobby" class="lobby">
+  <div class="hero"><div class="mut" style="letter-spacing:.22em;font-size:12px">CYBERLAB X · КОМАНДНЫЙ МАТЧ</div>
+    <h1><span style="color:var(--red)">RED</span> vs <span style="color:var(--blue)">BLUE</span></h1>
+    <div style="max-width:700px;color:#cdd8e4">Две команды, одна живая мишень — учебный сайт «Горбольница №7».
+      Красные ищут уязвимости и сдают флаги. Синие читают настоящий журнал сайта, доказывают атаки и закрывают уязвимости.
+      Счёт и лента событий — для всех, на отдельном экране.</div></div>
+  <div class="two">
+    <div class="card"><h3 style="margin-top:0">Организатор: начать матч</h3>
+      <div class="mut">Сбрасывает мишень (все уязвимости открыты) и выдаёт два PIN-кода — по одному на команду.</div>
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center"><select id="dur"><option value="30">30 мин</option><option value="45" selected>45 мин</option><option value="60">60 мин</option><option value="90">90 мин</option></select>
+        <button class="btn" style="background:#8a6a12" onclick="startMatch()">Начать матч</button></div>
+      <div id="pins" style="display:none;margin-top:12px"><div class="two" style="margin-top:0">
+        <div class="card" style="border-color:var(--red)"><div class="mut">PIN красных</div><div class="pin" style="color:var(--red)" id="pr"></div></div>
+        <div class="card" style="border-color:var(--blue)"><div class="mut">PIN синих</div><div class="pin" style="color:var(--blue)" id="pb"></div></div></div>
+        <div class="mut" style="margin-top:6px">Раздайте PIN командам (каждая входит со своего компьютера), а этот экран оставьте под табло.</div>
+        <button class="btn" style="margin-top:8px;background:#8a6a12" onclick="spectate()">Открыть табло матча</button></div></div>
+    <div class="card"><h3 style="margin-top:0">Команда: войти</h3>
+      <div class="mut">Введите PIN, который выдал организатор.</div>
+      <div style="margin-top:10px;display:flex;gap:8px"><input id="pin" class="mono" placeholder="000000" maxlength="6" style="width:140px;font-size:20px;letter-spacing:.2em">
+        <button class="btn" onclick="joinTeam()">Войти</button><button class="btn" onclick="spectate()">Смотреть табло</button></div>
+      <div class="msg" id="jm"></div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><b>Правила и баллы</b>
+    <table style="width:100%;margin-top:8px;border-collapse:collapse;font-size:13.5px">
+      <tr><td style="color:var(--red);font-weight:700;width:90px">RED</td><td>+10 за каждый захваченный флаг (6 уязвимостей сайта)</td></tr>
+      <tr><td style="color:var(--blue);font-weight:700">BLUE</td><td>+4 за атаку, доказанную по журналу (тип атаки + IP источника), −2 за ложный доклад</td></tr>
+      <tr><td style="color:var(--blue);font-weight:700">BLUE</td><td>+8 за уязвимость, закрытую раньше, чем красные взяли флаг; +3 — если позже. Закрыть можно только доказанную атаку — вслепую нельзя. Закрытие проверяется повторной атакой судьи.</td></tr>
+      <tr><td class="mut">Мишень</td><td>Только <code>http://hospital:8070</code> внутри лаборатории. Других целей нет и атаковать их запрещено.</td></tr></table></div>
+</div>
+
+<div id="game" style="display:none">
+  <div class="sb"><div class="side red"><div><div class="n">RED TEAM</div><div class="mut" style="font-size:12px">атака</div></div><div class="sc" id="sr">0</div></div>
+    <div class="mid"><div class="timer" id="tm">--:--</div><div class="mut" id="tmn">до конца матча</div><div class="mut" id="who" style="margin-top:4px;font-size:12px"></div></div>
+    <div class="side blue"><div class="sc" id="sbl">0</div><div><div class="n">BLUE TEAM</div><div class="mut" style="font-size:12px">защита</div></div></div></div>
+  <div class="vg" id="vg"></div>
+  <div class="wrap"><div class="main" id="main"></div>
+    <div class="feed"><b>Лента матча</b><div id="feed"></div></div></div>
+</div>
+
+<script src="/vendor/xterm.min.js"></script>
+<script src="/vendor/xterm-addon-fit.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>(s==null?'':''+s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CFG=window.__ARENA__||{};
+let PIN=sessionStorage.getItem('rbpin')||'', TEAM=null, S=null, POLL=null, LOGT=null, TERM=false;
+const VNAME={sqli:'SQL-инъекция',idor:'IDOR',traversal:'Обход пути',admin:'Обход авторизации',backup:'Открытая копия БД',steg:'Данные в снимке'};
+async function api(p,o={}){o.headers=Object.assign({'Content-Type':'application/json','X-Team-Pin':PIN},o.headers||{});const r=await fetch('/rb'+p,o);const j=await r.json().catch(()=>({}));if(!r.ok)j.error=j.error||('HTTP '+r.status);return j}
+async function startMatch(){if(!confirm('Начать новый матч? Текущий будет сброшен, мишень — восстановлена.'))return;
+  const r=await api('/start',{method:'POST',body:JSON.stringify({minutes:$('dur').value})}); if(r.error)return alert(r.error);
+  $('pins').style.display='';$('pr').textContent=r.pins.red;$('pb').textContent=r.pins.blue;}
+async function joinTeam(){PIN=$('pin').value.trim();const r=await api('/join',{method:'POST'}); if(r.error){$('jm').innerHTML='<span style="color:var(--red)">'+esc(r.error)+'</span>';return}
+  sessionStorage.setItem('rbpin',PIN); TEAM=r.team; enter();}
+function spectate(){PIN='';TEAM=null;enter()}
+async function enter(){const s=await api('/state'); if(!s.active){alert('Матч ещё не начат');return} S=s; TEAM=s.team;
+  $('lobby').style.display='none';$('game').style.display='';buildMain();draw();clearInterval(POLL);POLL=setInterval(poll,3000);}
+async function poll(){const s=await api('/state'); if(s.active){S=s;draw()} }
+function fmt(sec){sec=Math.max(0,Math.round(sec));return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')}
+function draw(){ $('sr').textContent=S.score.red; $('sbl').textContent=S.score.blue;
+  $('tm').textContent=S.over?'КОНЕЦ':fmt(S.ends-S.now); $('tmn').textContent=S.over?(S.winner==='draw'?'ничья':('победа: '+(S.winner==='red'?'RED':'BLUE'))):'до конца матча';
+  $('who').textContent=TEAM?('вы: '+(TEAM==='red'?'красная команда':'синяя команда')):'режим табло';
+  $('vg').innerHTML=S.vulns.map(v=>`<div class="v ${v.captured?'cap':''} ${v.closed?'cl':''}"><b>${esc(VNAME[v.key])}</b>${v.captured?'<span style="color:var(--red)">флаг у красных</span>':(v.closed?'<span style="color:var(--blue)">закрыта</span>':'<span class="mut">открыта</span>')}${v.captured&&v.closed?' · <span style="color:var(--blue)">закрыта</span>':''}</div>`).join('');
+  $('feed').innerHTML=S.events.slice().reverse().map(e=>`<div class="ev ${e.team}"><span class="t">${fmt(e.t)}</span>${esc(e.text)}</div>`).join('');
+  if(TEAM==='blue')drawReports();
+  if(S.over&&!$('final')){ $('main').insertAdjacentHTML('afterbegin',`<div class="box" id="final" style="border-color:var(--gold)"><div class="mut">МАТЧ ОКОНЧЕН</div><div class="win" style="color:${S.winner==='red'?'var(--red)':S.winner==='blue'?'var(--blue)':'var(--gold)'}">${S.winner==='draw'?'Ничья':('Победа '+(S.winner==='red'?'RED TEAM':'BLUE TEAM'))} · ${S.score.red} : ${S.score.blue}</div><button class="btn" onclick="sessionStorage.removeItem('rbpin');location.reload()">В лобби</button></div>`)}
+}
+function buildMain(){const m=$('main');
+  if(TEAM==='red'){m.innerHTML=`<div class="box" style="border-color:var(--red2)"><h3 style="color:var(--red)">Красная команда — атака</h3>
+      <div>Мишень: <code>http://hospital:8070</code> из терминала ниже (в браузере — <a style="color:var(--b)" href="${esc(CFG.hospital||'http://localhost:8070')}" target="_blank">${esc(CFG.hospital||'http://localhost:8070')}</a>).
+      Шесть уязвимостей, у каждой флаг <code>CLX{…}</code>. Синие видят ваши запросы в журнале — действуйте быстрее, чем они закроют дыру.</div>
+      <div style="display:flex;gap:8px;margin-top:10px"><input id="flag" class="mono" placeholder="CLX{...}" style="flex:1"><button class="btn r" onclick="sendFlag()">Сдать флаг</button></div><div class="msg" id="fm"></div></div>
+    <div class="box"><h3>Рабочая станция атакующего</h3><div id="term"></div></div>
+    <div class="box"><button class="btn s" onclick="stop()">Остановить матч</button> <span class="mut">досрочно, для обеих команд</span></div>`; startTerm();}
+  else if(TEAM==='blue'){m.innerHTML=`<div class="box" style="border-color:var(--blue2)"><h3 style="color:var(--blue)">Синяя команда — защита</h3>
+      <div>1) Смотрите журнал сайта и находите атаки. 2) Докладывайте атаку: тип + IP источника (проверяется по журналу). 3) После доклада закрывайте эту уязвимость в консоли — судья проверит повторной атакой.</div></div>
+    <div class="box"><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><h3 style="margin:0;flex:1">Журнал доступа мишени <span class="mut mono" id="lc"></span></h3>
+      <input id="lq" placeholder="фильтр: /api, IP, ' , .." oninput="drawLogs()" style="width:240px"><button class="btn s" onclick="loadLogs()">Обновить</button></div>
+      <div class="logs" id="logs"><div class="mut">Загрузка…</div></div><div class="mut" style="font-size:12px;margin-top:4px">Щелчок по строке подставит IP в доклад.</div></div>
+    <div class="box"><h3>Доклад об атаке</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="rv"><option value="">тип атаки…</option>${Object.entries(VNAME).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+      <input id="rip" class="mono" placeholder="IP источника"><button class="btn b" onclick="report()">Доложить</button></div><div class="msg" id="rm"></div><div id="reps" style="margin-top:8px"></div></div>
+    <div class="box"><h3>Консоль администратора сайта</h3><div class="mut" style="margin-bottom:6px">Настройки защиты мишени. Включить можно только для доказанной атаки.</div><div id="hk"></div><div class="msg" id="hm"></div></div>
+    <div class="box"><button class="btn s" onclick="stop()">Остановить матч</button></div>`; loadLogs(); loadHard(); clearInterval(LOGT); LOGT=setInterval(loadLogs,6000);}
+  else m.innerHTML=`<div class="box"><h3>Табло</h3><div class="mut">Счёт, состояние уязвимостей и лента событий обновляются каждые 3 секунды. Откройте эту страницу на проекторе.</div></div>`;
+}
+async function sendFlag(){const r=await api('/red/flag',{method:'POST',body:JSON.stringify({flag:$('flag').value})});
+  $('fm').innerHTML=r.error?`<span style="color:var(--red)">${esc(r.error)}</span>`:`<span style="color:${r.ok?'var(--g)':'var(--red)'}">${esc(r.message)}</span>`; if(r.ok){$('flag').value='';S=Object.assign(S,r);draw()}}
+let LOGS=[];
+async function loadLogs(){const r=await api('/blue/logs'); if(r.error)return; LOGS=r.lines; drawLogs()}
+function drawLogs(){const q=($('lq')||{}).value?.toLowerCase()||''; const L=LOGS.filter(l=>!q||l.toLowerCase().includes(q)); $('lc').textContent=L.length+' / '+LOGS.length;
+  $('logs').innerHTML=L.slice(-600).reverse().map(l=>`<div onclick="pickIp(this)">${esc(l)}</div>`).join('')||'<div class="mut" style="padding:8px">Записей нет — атак пока не было.</div>'}
+function pickIp(el){const m=el.textContent.split(' ');if(m[1])$('rip').value=m[1]}
+async function report(){const r=await api('/blue/report',{method:'POST',body:JSON.stringify({vuln:$('rv').value,ip:$('rip').value})});
+  $('rm').innerHTML=r.error?`<span style="color:var(--red)">${esc(r.error)}</span>`:`<span style="color:${r.ok?'var(--g)':'var(--red)'}">${esc(r.message)}</span>`; if(!r.error){S=Object.assign(S,r);draw();loadHard()}}
+function drawReports(){if(!$('reps')||!S.reports)return; $('reps').innerHTML=S.reports.map(r=>`<span class="mono" style="font-size:12px;margin-right:10px;color:${r.ok?'var(--g)':'var(--red)'}">${r.ok?'✔':'✘'} ${esc(VNAME[r.vuln])} · ${esc(r.ip)}</span>`).join('')}
+const HK={sqli_parameterized:'sqli',patients_require_owner:'idor',download_sandboxed:'traversal',admin_real_auth:'admin',backup_removed:'backup',scan_unpublished:'steg'};
+async function loadHard(){const r=await api('/blue/hardening'); if(r.error)return; const proven=new Set((S.reports||[]).filter(x=>x.ok).map(x=>x.vuln));
+  $('hk').innerHTML=Object.entries(r.hardening).map(([k,v])=>`<div class="hk"><span><code>${k}</code> <span class="mut">— ${esc(VNAME[HK[k]]||'')}</span></span>${v?'<span style="color:var(--blue);font-weight:700">включено</span>':`<button class="btn b s" ${proven.has(HK[k])?'':'disabled title="Сначала докажите атаку"'} onclick="harden('${k}')">Включить</button>`}</div>`).join('')}
+async function harden(k){const r=await api('/blue/hardening',{method:'PUT',body:JSON.stringify({[k]:true})}); $('hm').innerHTML=r.error?`<span style="color:var(--red)">${esc(r.error)}</span>`:'<span style="color:var(--g)">Применено. Судья проверит повторной атакой.</span>'; loadHard(); poll()}
+async function stop(){if(!confirm('Остановить матч для обеих команд?'))return; const r=await api('/finish',{method:'POST'}); if(r.error)return alert(r.error); poll()}
+function startTerm(){ if(TERM||!window.Terminal)return; TERM=true;
+  const term=new Terminal({fontFamily:'ui-monospace,Consolas,monospace',fontSize:13,theme:{background:'#000000'},cursorBlink:true});
+  const fit=new FitAddon.FitAddon(); term.loadAddon(fit); term.open($('term')); fit.fit();
+  const ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/term'+(CFG.token?('?token='+encodeURIComponent(CFG.token)):''));
+  ws.onopen=()=>{const s=()=>ws.send(JSON.stringify({type:'resize',cols:term.cols,rows:term.rows}));s();window.addEventListener('resize',()=>{fit.fit();s()})};
+  ws.onmessage=e=>term.write(e.data); ws.onclose=()=>term.write('\r\n\x1b[31m[соединение закрыто]\x1b[0m\r\n'); term.onData(d=>ws.readyState===1&&ws.send(d));}
+(async()=>{ if(PIN){const r=await api('/join',{method:'POST'}); if(!r.error){TEAM=r.team;enter();return}} })();
+</script>
+</body>
+</html>

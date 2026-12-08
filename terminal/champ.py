@@ -673,6 +673,9 @@ async def start():
     try:
         async with httpx.AsyncClient(timeout=10) as c:
             await c.post(HOSPITAL + "/ws/reset")
+            if OPS_TOKEN:   # every attempt starts from a vulnerable target (a previous match may have hardened it)
+                cur = (await c.get(HOSPITAL + "/ops/hardening", headers={"X-Ops-Token": OPS_TOKEN})).json().get("hardening", {})
+                await c.put(HOSPITAL + "/ops/hardening", headers={"X-Ops-Token": OPS_TOKEN}, json={k: False for k in cur})
     except Exception:
         pass
     return await state()

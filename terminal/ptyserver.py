@@ -46,6 +46,7 @@ from .warroom import router as warroom_router  # noqa: E402
 from .investigate import router as inv_router  # noqa: E402
 from .champ import router as champ_router  # noqa: E402
 from .soc import router as soc_router  # noqa: E402
+from .redblue import router as rb_router  # noqa: E402
 
 app = FastAPI(title="CYBERLAB X terminal")
 app.mount("/img", StaticFiles(directory=str(Path(__file__).parent / "static" / "img")), name="img")
@@ -56,6 +57,7 @@ app.include_router(warroom_router)
 app.include_router(inv_router)
 app.include_router(champ_router)
 app.include_router(soc_router)
+app.include_router(rb_router)
 LEARN_HTML = (Path(__file__).parent / "learn.html").read_text()
 CAREER_HTML = (Path(__file__).parent / "career.html").read_text()
 WARROOM_HTML = (Path(__file__).parent / "warroom.html").read_text()
@@ -63,6 +65,7 @@ INVESTIGATE_HTML = (Path(__file__).parent / "investigate.html").read_text()
 CHAMP_HTML = (Path(__file__).parent / "championship.html").read_text()
 SOC_HTML = (Path(__file__).parent / "soc.html").read_text()
 CHAMP_MAT_HTML = (Path(__file__).parent / "champ_materials.html").read_text()
+RB_HTML = (Path(__file__).parent / "redblue.html").read_text()
 
 
 @app.on_event("startup")
@@ -75,9 +78,30 @@ def healthz():
     return {"status": "ok", "shell": SHELL}
 
 
+NAV_ITEMS = [("/", "Главная"), ("/championship", "🏆 Чемпионат"), ("/redblue", "⚔ Red vs Blue"),
+             ("/soc-shift", "🎧 SOC-смена"), ("/investigate", "🔎 Расследования"), ("/warroom", "🚨 War Room"),
+             ("/career", "🎓 Карьера"), ("/arena", "Быстрая практика")]
+NAV = ("<style>html{margin-top:40px!important;height:calc(100% - 40px)!important}"
+       "#cxnav{position:fixed;top:0;left:0;right:0;height:40px;z-index:9999;display:flex;align-items:center;gap:2px;"
+       "padding:0 10px;background:#05070b;border-bottom:1px solid #1f2b3b;font:600 13px system-ui,Arial;overflow-x:auto;white-space:nowrap}"
+       "#cxnav b{color:#e0b341;letter-spacing:.12em;margin-right:12px;font-size:12px}"
+       "#cxnav a{color:#9fb0c3;text-decoration:none;padding:6px 10px;border-radius:7px}#cxnav a:hover{color:#fff;background:#121a26}"
+       "#cxnav a.on{color:#fff;background:#18263a;box-shadow:inset 0 -2px #e0b341}"
+       "@media print{#cxnav{display:none}html{margin-top:0!important}}</style>"
+       "<nav id=\"cxnav\"><b>CYBERLAB X · WORLDSKILLS</b>"
+       + "".join(f'<a href="{h}">{t}</a>' for h, t in NAV_ITEMS)
+       + "</nav><script>(function(){var p=location.pathname;document.querySelectorAll('#cxnav a').forEach(function(a){"
+         "var h=a.getAttribute('href');if(h===p||(h!=='/'&&p.indexOf(h)===0))a.className='on'})})();</script>")
+
+
 def _inject(html: str) -> str:
     cfg = json.dumps({"token": TOKEN, "hospital": HOSPITAL_URL})
-    return html.replace("<!-- ARENA_CONFIG -->", f"<script>window.__ARENA__={cfg};</script>")
+    html = html.replace("<!-- ARENA_CONFIG -->", f"<script>window.__ARENA__={cfg};</script>")
+    i = html.find("<body")
+    if i >= 0:
+        j = html.find(">", i) + 1
+        html = html[:j] + NAV + html[j:]
+    return html
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -107,7 +131,12 @@ async def championship_page():
 
 @app.get("/championship/materials", response_class=HTMLResponse)
 async def champ_materials_page():
-    return HTMLResponse(CHAMP_MAT_HTML)
+    return HTMLResponse(_inject(CHAMP_MAT_HTML))
+
+
+@app.get("/redblue", response_class=HTMLResponse)
+async def redblue_page():
+    return HTMLResponse(_inject(RB_HTML))
 
 
 @app.get("/soc-shift", response_class=HTMLResponse)
